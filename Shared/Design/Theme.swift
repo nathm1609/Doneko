@@ -92,7 +92,10 @@ enum Theme {
         /// iPhone : tailles qui suivent Dynamic Type.
         static let touchBody = Font.system(.body, design: .rounded)
         static let touchCaption = Font.system(.footnote, design: .rounded)
-        /// iPhone : titres de section en minuscules, sous le grand titre « Aujourd'hui » de la barre de navigation.
+        /// iPhone : le grand titre « Aujourd'hui » et la date dessous (« Samedi 31 octobre »).
+        static let touchLargeTitle = Font.system(.largeTitle, design: .rounded, weight: .bold)
+        static let touchSubtitle = Font.system(.subheadline, design: .rounded, weight: .semibold)
+        /// iPhone : titres de section en minuscules, sous le grand titre « Aujourd'hui ».
         static let touchSectionTitle = Font.system(.title3, design: .rounded, weight: .semibold)
         static let touchChip = Font.system(.subheadline, design: .rounded)
         /// Compteur de la barre de menu (AppKit) : medium, arrondi, chiffres à chasse fixe.
