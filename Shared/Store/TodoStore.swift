@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 
@@ -100,7 +101,7 @@ final class TodoStore {
         items.append(TodoItem(
             title: parsed.title, createdAt: clock.now(), isPriority: parsed.isPriority,
             dueDate: parsed.dueDate ?? due.map(calendar.startOfDay),
-            order: order, folderID: folderID, updatedAt: stamp(after: nil)
+            order: order, folderID: folderID, recurrence: parsed.recurrence, updatedAt: stamp(after: nil)
         ))
         save()
     }
@@ -110,6 +111,7 @@ final class TodoStore {
         undoStack.append(.task(items[i]))
         items[i].updatedAt = stamp(after: items[i].lastChange)
         items[i].completedAt = clock.now()
+        syncNextOccurrence(of: items[i])
         save()
     }
 
@@ -119,7 +121,38 @@ final class TodoStore {
         undoStack.append(.task(items[i]))
         items[i].updatedAt = stamp(after: items[i].lastChange)
         items[i].completedAt = nil
+        syncNextOccurrence(of: items[i])
         save()
+    }
+
+    /// Tâche récurrente faite : sa suivante attend à la prochaine date. Décochée ou annulée : cette suivante repart,
+    /// sauf si elle est déjà faite. Son id se déduit de celui de la tâche : faite sur les deux appareils hors ligne,
+    /// la tâche n'a qu'une suivante après la fusion.
+    private func syncNextOccurrence(of item: TodoItem) {
+        guard let rule = item.recurrence else { return }
+        let digest = SHA256.hash(data: Data(item.id.uuidString.utf8))
+        let id = NSUUID(uuidBytes: Array(digest)) as UUID
+        if item.completedAt == nil {
+            if let i = index(of: id), items[i].completedAt == nil { tombstones.append(buried(items.remove(at: i))) }
+        } else if index(of: id) == nil {
+            // Refaite après une annulation : la suivante revient, datée après sa suppression.
+            let buriedVersion = tombstones.first { $0.id == id }
+            tombstones.removeAll { $0.id == id }
+            items.append(TodoItem(
+                id: id, title: item.title, createdAt: clock.now(), isPriority: item.isPriority,
+                dueDate: nextDueDate(after: item, every: rule), order: item.order, folderID: item.folderID,
+                recurrence: rule, updatedAt: stamp(after: buriedVersion?.lastChange)
+            ))
+        }
+    }
+
+    /// Premier jour de la récurrence après aujourd'hui, compté depuis l'échéance : les jours manqués ne s'accumulent
+    /// pas, et « tous les lundis » reste un lundi.
+    /// shortcut: un mensuel du 31 glisse au 28 ou au 30 après un mois court ; retenir le jour d'origine si ça gêne.
+    private func nextDueDate(after item: TodoItem, every rule: Recurrence) -> Date {
+        let today = calendar.startOfDay(for: clock.now())
+        let start = item.dueDate ?? today
+        return (1...).lazy.compactMap { [calendar] in calendar.date(byAdding: rule.unit, value: $0, to: start) }.first { $0 > today } ?? today
     }
 
     func delete(_ id: TodoItem.ID) {
@@ -143,6 +176,7 @@ final class TodoStore {
         item.isPriority = parsed.isPriority
         item.dueDate = parsed.dueDate ?? item.dueDate
         item.folderID = folderID ?? item.folderID
+        item.recurrence = parsed.recurrence ?? item.recurrence
         guard item != items[i] else { return }
         undoStack.append(.task(items[i]))
         item.updatedAt = stamp(after: items[i].lastChange)
@@ -166,6 +200,15 @@ final class TodoStore {
         undoStack.append(.task(items[i]))
         items[i].updatedAt = stamp(after: items[i].lastChange)
         items[i].dueDate = dueDate
+        save()
+    }
+
+    /// « Répéter » : `nil` arrête la récurrence.
+    func setRecurrence(_ id: TodoItem.ID, _ rule: Recurrence?) {
+        guard let i = index(of: id), items[i].recurrence != rule else { return }
+        undoStack.append(.task(items[i]))
+        items[i].updatedAt = stamp(after: items[i].lastChange)
+        items[i].recurrence = rule
         save()
     }
 
@@ -231,16 +274,40 @@ final class TodoStore {
     }
 
     /// Fin de saisie : « ! » (un ou plusieurs) = prioritaire, et une date en français (« demain », « lundi »,
-    /// « le 20 », « le 25 décembre »), dans un ordre ou l'autre ; n'importe où, `#nom` range la tâche dans ce dossier.
-    /// Tous sont retirés du titre.
-    private func parse(_ input: String) -> (title: String, isPriority: Bool, dueDate: Date?, folder: String?) {
+    /// « le 20 », « le 25 décembre ») et une récurrence (« tous les jours »), dans n'importe quel ordre ; n'importe où,
+    /// `#nom` range la tâche dans ce dossier. Tous sont retirés du titre.
+    private func parse(_ input: String) -> (title: String, isPriority: Bool, dueDate: Date?, folder: String?, recurrence: Recurrence?) {
         var title = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let folder = Self.stripFolder(&title)
         let priorityFirst = Self.stripPriority(&title)
+        // Avant la date, car « chaque lundi » finit comme une date ; après aussi : « Loyer tous les mois le 5 ».
+        var recurrence = stripRecurrence(&title)
         let dueDate = stripDueDate(&title)
+        recurrence = recurrence ?? stripRecurrence(&title)
         let priorityLast = Self.stripPriority(&title)
-        return (title, priorityFirst || priorityLast, dueDate, folder)
+        return (title, priorityFirst || priorityLast, dueDate ?? recurrence?.start, folder, recurrence?.rule)
     }
+
+    /// « tous les jours », « toutes les semaines », « chaque mois », ou un jour de la semaine (« tous les lundis ») :
+    /// ce jour-là chaque semaine, aujourd'hui compris.
+    private func stripRecurrence(_ title: inout String) -> (rule: Recurrence, start: Date?)? {
+        let suffix = #/(?i)\s+(?:tou(?:te)?s\s+les|chaque)\s+(jour|semaine|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$/#
+        guard let match = title.firstMatch(of: suffix) else { return nil }
+        title = String(title[..<match.range.lowerBound])
+        let word = match.1.lowercased()
+        switch word {
+        case "jour": return (.daily, nil)
+        case "semaine": return (.weekly, nil)
+        case "mois": return (.monthly, nil)
+        default:
+            let today = calendar.startOfDay(for: clock.now())
+            let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+            let weekday = (Self.weekdays.firstIndex(of: word) ?? 0) + 1
+            return (.weekly, calendar.nextDate(after: yesterday, matching: DateComponents(weekday: weekday), matchingPolicy: .nextTime))
+        }
+    }
+
+    private static let weekdays = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
 
     /// Premier `#nom` (lettres, chiffres, « - », « _ ») en début de saisie ou après une espace.
     private static func stripFolder(_ title: inout String) -> String? {
@@ -265,14 +332,13 @@ final class TodoStore {
         guard let match = title.firstMatch(of: suffix) else { return nil }
         let today = calendar.startOfDay(for: clock.now())
         let word = match.1.lowercased().replacingOccurrences(of: "è", with: "e").replacingOccurrences(of: "’", with: "'")
-        let weekdays = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
         let dueDate: Date?
         switch word {
         case "aujourd'hui": dueDate = today
         case "demain": dueDate = calendar.date(byAdding: .day, value: 1, to: today)
         case "apres-demain": dueDate = calendar.date(byAdding: .day, value: 2, to: today)
         default:
-            if let weekday = weekdays.firstIndex(of: word) {
+            if let weekday = Self.weekdays.firstIndex(of: word) {
                 dueDate = calendar.nextDate(after: today, matching: DateComponents(weekday: weekday + 1), matchingPolicy: .nextTime)
             } else if let monthName = match.3, let day = match.2.flatMap({ Int($0) }) {
                 dueDate = date(day: day, monthName: String(monthName), year: match.4.flatMap { Int($0) }, from: today)
@@ -340,6 +406,7 @@ final class TodoStore {
                 tombstones.removeAll { $0.id == previous.id }
                 items.append(previous)
             }
+            syncNextOccurrence(of: previous)
         case .folder(var folder, let tasks):
             let current = buriedFolders.first { $0.id == folder.id } ?? folder
             folder.updatedAt = stamp(after: current.lastChange)

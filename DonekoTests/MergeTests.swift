@@ -61,6 +61,28 @@ final class MergeTests: XCTestCase {
         XCTAssertEqual(phone.items, mac.items)
     }
 
+    func testRecurringTaskDoneOnBothDevicesOfflineHasOneNextOccurrence() throws {
+        let phoneFile = Persistence(url: directory.appendingPathComponent("iPhone/todos.json"))
+        let mac = TodoStore(persistence: shared, clock: macClock)
+        mac.add("Créatine tous les jours")
+        try copy(shared, to: phoneFile)
+        let phone = TodoStore(persistence: phoneFile, clock: phoneClock)
+
+        macClock.current += 60
+        mac.complete(id("Créatine", in: mac))
+        phoneClock.current += 120
+        phone.complete(id("Créatine", in: phone))
+        try copy(phoneFile, to: shared)
+        mac.reloadIfChangedOnDisk()
+        try copy(shared, to: phoneFile)
+        phone.reloadIfChangedOnDisk()
+
+        XCTAssertEqual(mac.todos.count, 1)
+        XCTAssertEqual(mac.todos.first?.recurrence, .daily)
+        XCTAssertEqual(phone.todos, mac.todos)
+        XCTAssertEqual(phone.done, mac.done)
+    }
+
     func testSameSecondEditsEndUpIdenticalOnBothDevices() throws {
         let phoneFile = Persistence(url: directory.appendingPathComponent("iPhone/todos.json"))
         let mac = TodoStore(persistence: shared, clock: macClock)

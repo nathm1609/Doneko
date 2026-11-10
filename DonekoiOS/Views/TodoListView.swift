@@ -120,6 +120,7 @@ struct TodoListView: View {
                 folders: store.folders,
                 onFile: { target in animate { store.file(item.id, in: target) } },
                 onPriority: { isPriority in animate { store.setPriority(item.id, isPriority) } },
+                onRepeat: { rule in animate { store.setRecurrence(item.id, rule) } },
                 onPickDate: { datePicking = .task(item.id) },
                 onComplete: { complete(item.id) },
                 onEdit: { title in

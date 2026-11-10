@@ -145,6 +145,13 @@ Les autres icônes utilisent les SF Symbols, en version arrondie quand elle exis
 - ⌘1 : « Tout » ; ⌘2 à ⌘9 : les dossiers, dans l'ordre de la barre.
 - Ni couleur ni emoji par dossier : un nom suffit.
 
+### Tâches récurrentes
+- Dans la saisie, en fin de texte : « tous les jours », « toutes les semaines », « tous les mois », « tous les lundis »
+  (« chaque » marche aussi) : « Créatine tous les jours ». Clic droit (appui long sur l'iPhone) : « Répéter ».
+- Sur la ligne, après le titre : SF Symbol `repeat`, Moustache, taille de l'étiquette.
+- Une fois tombée, la tâche part dans « Tombé aujourd'hui » et sa suivante attend dans « Plus tard ». Des jours manqués
+  ne s'accumulent pas : une seule tâche reste sur la table.
+
 ---
 
 ## Écran iPhone
@@ -248,10 +255,10 @@ Tutoiement, phrases courtes, une pointe d'humour félin, jamais de jeu de mots f
 | Clic droit sur une tâche | Ranger dans › Aucun dossier, puis les dossiers |
 | Clic droit sur un dossier | Renommer · Vers la gauche · Vers la droite · Supprimer le dossier |
 | Suppression d'un dossier | Dossier supprimé · **Annuler** |
-| Appui long sur une tâche (iPhone) | Prioritaire · Échéance… · Ranger dans · Supprimer |
+| Appui long sur une tâche (iPhone) | Prioritaire · Échéance… · Répéter · Ranger dans · Supprimer |
 | Bouton calendrier (info-bulle, VoiceOver) | Choisir une date · Changer la date · Échéance : ven. 25 déc. |
 | Calendrier | Pour quand ? · Sans échéance · OK |
-| Clic droit sur une tâche (en plus) | Échéance… |
+| Clic droit sur une tâche (en plus) | Échéance… · Répéter › Jamais · Tous les jours · Toutes les semaines · Tous les mois |
 | Balayer une tâche vers la gauche (iPhone) | Supprimer |
 | Nouveau dossier (iPhone, alerte) | Nouveau dossier · Nom du dossier · Annuler · Créer |
 | Renommer un dossier (iPhone, alerte) | Renommer le dossier · Annuler · Renommer |

@@ -66,7 +66,7 @@ Doneko/
 ├── PLAN-V3.md                   # V3 : iPhone, synchronisation, dossiers
 ├── Shared/                      # compilé dans les deux apps
 │   ├── Models/
-│   │   ├── TodoItem.swift       # Syncable ; id, title, createdAt, completedAt?, isPriority, dueDate?, order, folderID?, updatedAt?, deletedAt?
+│   │   ├── TodoItem.swift       # Syncable ; id, title, createdAt, completedAt?, isPriority, dueDate?, order, folderID?, recurrence?, updatedAt?, deletedAt?
 │   │   └── Folder.swift         # id, name, order, updatedAt?, deletedAt?
 │   ├── Store/
 │   │   ├── TodoStore.swift      # @Observable : tâches, dossiers, #nom, undo, purge, fusion ; dates en français
@@ -128,6 +128,7 @@ Doneko/
     ├── PersistenceTests.swift
     ├── DailyPurgeTests.swift
     ├── FolderTests.swift        # dossiers, #nom, filtre, suppression avec annulation, sync
+    ├── RecurrenceTests.swift    # « tous les jours », tâche suivante, jours manqués, annulation
     ├── ICloudSyncTests.swift
     ├── MergeTests.swift         # Mac et iPhone sur le même fichier : hors ligne, suppressions, même seconde
     ├── ObsidianExportTests.swift

@@ -180,6 +180,7 @@ struct PanelView: View {
                 folderName: folder == nil ? store.folder(of: item)?.name : nil,
                 folders: store.folders,
                 onFile: { file(item.id, in: $0) },
+                onRepeat: { store.setRecurrence(item.id, $0) },
                 onPickDate: { togglePicking(.task(item.id)) },
                 knockOffRequest: knockOffRequest,
                 onComplete: { complete(item) },
