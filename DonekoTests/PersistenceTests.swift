@@ -66,4 +66,18 @@ final class PersistenceTests: XCTestCase {
 
         XCTAssertEqual(persistence.load().items.map(\.title), ["Lait"])
     }
+
+    /// Une version plus récente peut écrire une règle de répétition inconnue ici : la tâche reste, sans répétition,
+    /// et le fichier n'est pas mis de côté.
+    func testUnknownRecurrenceLoadsAsNoRecurrence() throws {
+        try persistence.save(SavedList())
+        let json = #"{"folders":[],"items":[{"createdAt":"2027-01-15T08:00:00Z","id":"6F1C1E52-8B0A-4F7C-9A11-2D8E5B7C4A10","isPriority":false,"order":0,"recurrence":"yearly","title":"Anniversaire"},{"createdAt":"2027-01-15T08:00:00Z","id":"7A2D2F63-9C1B-4E8D-8B22-3E9F6C8D5B21","isPriority":false,"order":1,"recurrence":"weekly","title":"Poubelles"}]}"#
+        try Data(json.utf8).write(to: persistence.url)
+
+        let items = persistence.load().items
+
+        XCTAssertEqual(items.map(\.title), ["Anniversaire", "Poubelles"])
+        XCTAssertEqual(items.map(\.recurrence), [nil, .weekly])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: persistence.backupURL.path))
+    }
 }

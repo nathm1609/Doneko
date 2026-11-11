@@ -161,6 +161,8 @@ Prérequis sur la machine : Xcode complet installé, `brew install xcodegen`.
 - Synchronisation : toute modification d'une tâche date `updatedAt` avec `stamp(after:)`, et une suppression la garde
   30 jours avec `deletedAt` (jamais de retrait sec, sinon l'autre appareil la ferait revenir). Même règle pour tout
   nouvel élément synchronisé (dossiers).
+- Fichier lu par des versions plus anciennes : tout nouveau champ est optionnel, et une valeur d'énumération inconnue se
+  lit comme absente (voir `Recurrence` dans `TodoItem.swift`), jamais comme un fichier illisible.
 - Ne jamais modifier le `.xcodeproj` à la main : modifier `project.yml` puis regénérer.
 - Toutes les valeurs visuelles (couleurs, tailles, durées) passent par `Theme.swift`, jamais en dur dans les vues.
 - Respecter « Réduire les animations » (fondu simple à la place des mouvements).
