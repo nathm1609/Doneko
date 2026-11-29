@@ -144,6 +144,10 @@ Doneko/
 - Lancer : `open build/Build/Products/Debug/Doneko.app`
 - Relancer après modification : `pkill -x Doneko; open build/Build/Products/Debug/Doneko.app`
 - DMG pour une release GitHub : `./make-dmg.sh` → `build/Doneko.dmg`
+- Réinstaller l'app iPhone avant que son profil de 7 jours n'expire : `./renew-iphone.sh` (`--force` pour le faire
+  tout de suite). Compile le dernier commit, iPhone branché ou sur le même Wi-Fi. Lancé toutes les 6 h par
+  `~/Library/LaunchAgents/com.nathanmarchant.doneko.renew-iphone.plist` (n'agit qu'à moins de 2 jours de l'expiration),
+  journal dans `~/Library/Logs/Doneko-iPhone.log`.
 - Animations vidéo (sieste, patte), après avoir changé `Artwork/Videos/*.mp4` : `swift -O Artwork/make-animations.swift`
 - Compiler l'app iPhone (simulateur) :
   `xcodebuild -project Doneko.xcodeproj -scheme DonekoiOS -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build build`
