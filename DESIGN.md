@@ -91,8 +91,8 @@ Police système **SF Pro Rounded** (aucune police à installer) :
 - Clic gauche : le panneau. Clic droit (ou ⌃ clic) : menu « Réglages… » / « Laisser Doneko dormir (Quitter) ».
 
 ### Icône de l'app (Finder, réglages, « À propos »)
-- Carré arrondi macOS, fond Crème, tête de chat roux tigré Mandarine au centre, collier Matcha avec une coche,
-  légère ombre portée douce.
+- Carré arrondi macOS, tête de chat roux tigré Mandarine en plein cadre : le pelage sert de fond, collier Matcha avec
+  une coche le long du bord bas, légère ombre portée douce autour de la forme.
 - Illustration source `Artwork/AppIcon.png` (générée avec Gemini), découpée dans la forme macOS par
   `Artwork/AppIcon.svg` ; `Artwork/make-appicon.sh` génère toutes les tailles de l'`AppIcon`.
 - iPhone : la même illustration en carré plein, sans ombre (iOS arrondit les coins), une seule taille de 1024 px.
