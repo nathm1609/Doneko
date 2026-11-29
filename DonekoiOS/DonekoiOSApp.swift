@@ -42,6 +42,7 @@ struct DonekoiOSApp: App {
         // Retour au premier plan : ce que le Mac a changé entre-temps est relu tout de suite, et le jour a pu changer.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            sync.refresh()
             sync.check()
             dailyPurge.purge()
         }

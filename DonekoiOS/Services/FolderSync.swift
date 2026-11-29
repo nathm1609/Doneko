@@ -12,6 +12,8 @@ final class FolderSync {
     @ObservationIgnored private let store: TodoStore
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var timer: Timer?
+    /// Fichier de la liste dans le dossier choisi.
+    @ObservationIgnored private var persistence: Persistence?
 
     static func persistence(in folder: URL) -> Persistence {
         Persistence(url: folder.appendingPathComponent("todos.json"))
@@ -35,7 +37,9 @@ final class FolderSync {
         self.store = store
         self.defaults = defaults
         folderName = folder?.lastPathComponent
+        persistence = folder.map(Self.persistence(in:))
         timer = Timer.scheduledTimer(withTimeInterval: checkInterval, repeats: true) { [weak self] _ in self?.check() }
+        refresh()
     }
 
     deinit {
@@ -54,6 +58,7 @@ final class FolderSync {
         }
         defaults.set(bookmark, forKey: SettingsKey.iCloudFolderBookmark)
         folderName = folder.lastPathComponent
+        self.persistence = persistence
         return true
     }
 
@@ -62,6 +67,14 @@ final class FolderSync {
         guard store.relocate(to: Persistence(), merging: false) else { return }
         defaults.removeObject(forKey: SettingsKey.iCloudFolderBookmark)
         folderName = nil
+        persistence = nil
+    }
+
+    /// À l'ouverture, au retour au premier plan et quand on tire la liste : la copie de l'iPhone est retéléchargée,
+    /// iOS la croyant parfois à jour alors que le Mac l'a changée. `check()` la fusionne dès qu'elle est arrivée.
+    func refresh() {
+        guard let persistence else { return }
+        DispatchQueue.global(qos: .utility).async { persistence.redownload() }
     }
 
     /// Fusionne la liste si un autre appareil l'a changée. Fichier pas encore à jour sur l'iPhone : iCloud le télécharge

@@ -58,6 +58,24 @@ struct Persistence {
         }
     }
 
+    /// iOS croit parfois sa copie d'un fichier iCloud à jour pendant des jours alors qu'un autre appareil l'a changé : elle
+    /// est effacée de l'appareil (le fichier reste dans iCloud) puis retéléchargée. Seulement si tout ce qu'elle contient
+    /// est déjà envoyé ; fichier hors d'iCloud ou en cours de transfert : on n'y touche pas.
+    /// shortcut: aucun test du retéléchargement (il faut un vrai iCloud) ; vérifié sur iPhone avec un fichier en retard.
+    func redownload() {
+        var url = url
+        url.removeAllCachedResourceValues()
+        let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemIsUploadedKey, .ubiquitousItemIsDownloadingKey]
+        guard let values = try? url.resourceValues(forKeys: keys), values.isUbiquitousItem == true,
+              values.ubiquitousItemIsUploaded == true, values.ubiquitousItemIsDownloading != true else { return }
+        do {
+            try FileManager.default.evictUbiquitousItem(at: url)
+            try FileManager.default.startDownloadingUbiquitousItem(at: url)
+        } catch {
+            NSLog("Doneko : impossible de retélécharger \(url.lastPathComponent) (\(error))")
+        }
+    }
+
     /// Versions qu'iCloud a mises de côté quand deux appareils ont écrit sans se voir (l'un était hors ligne), avec
     /// leur liste. Celles qu'on ne sait pas lire sont ignorées et restent là.
     /// shortcut: aucun test automatique (il faut un vrai conflit iCloud) ; vérifié par le scénario hors ligne sur iPhone.
