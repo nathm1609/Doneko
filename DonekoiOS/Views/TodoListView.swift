@@ -24,57 +24,82 @@ struct TodoListView: View {
         let today = store.today(in: folder)
         let later = store.later(in: folder)
         let done = store.done(in: folder)
-        NavigationStack {
-            // Les tâches du jour suivent le grand titre « Aujourd'hui » : pas de titre de section pour elles.
-            List {
-                if today.isEmpty {
-                    // Liste entièrement vide : la mascotte est au centre de l'écran, pas en ligne.
-                    if !later.isEmpty || !done.isEmpty {
-                        EmptyState(allDone: !done.isEmpty, font: Theme.Typography.touchCaption)
-                            .plainRow()
-                    }
-                } else {
-                    rows(today)
+        // Les tâches du jour suivent le grand titre « Aujourd'hui » : pas de titre de section pour elles.
+        List {
+            if today.isEmpty {
+                // Liste entièrement vide : la mascotte est au centre de l'écran, pas en ligne.
+                if !later.isEmpty || !done.isEmpty {
+                    EmptyState(allDone: !done.isEmpty, font: Theme.Typography.touchCaption)
+                        .plainRow()
                 }
-                if !later.isEmpty {
-                    sectionTitle("Plus tard")
-                    rows(later, showsDueDate: true)
-                }
-                if !done.isEmpty {
-                    doneSection(done)
-                }
+            } else {
+                rows(today)
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .refreshable { sync.check() }
-            .overlay {
-                if today.isEmpty, later.isEmpty, done.isEmpty {
-                    EmptyState(allDone: false, font: Theme.Typography.touchCaption)
-                }
+            if !later.isEmpty {
+                sectionTitle("Plus tard")
+                rows(later, showsDueDate: true)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-            .background(Theme.Palette.creme)
-            .navigationTitle("Aujourd'hui")
-            .daySubtitle(store.currentDay)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { isShowingSettings = true } label: {
-                        Image(systemName: "gearshape")
-                            .foregroundStyle(Theme.Palette.moustache)
-                    }
-                    .accessibilityLabel("Réglages")
-                }
+            if !done.isEmpty {
+                doneSection(done)
             }
-            .task(id: toast) {
-                guard toast != nil else { return }
-                try? await Task.sleep(for: .seconds(Theme.Motion.undoToastDuration))
-                withAnimation(motion(.easeOut(duration: Theme.Motion.reducedMotionFade))) { toast = nil }
-            }
-            .sheet(isPresented: $isShowingSettings) { SettingsView(sync: sync) }
-            .sheet(item: $datePicking) { dateSheet($0) }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { sync.check() }
+        .overlay {
+            if today.isEmpty, later.isEmpty, done.isEmpty {
+                EmptyState(allDone: false, font: Theme.Typography.touchCaption)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .background(Theme.Palette.creme)
+        .task(id: toast) {
+            guard toast != nil else { return }
+            try? await Task.sleep(for: .seconds(Theme.Motion.undoToastDuration))
+            withAnimation(motion(.easeOut(duration: Theme.Motion.reducedMotionFade))) { toast = nil }
+        }
+        .sheet(isPresented: $isShowingSettings) { SettingsView(sync: sync) }
+        .sheet(item: $datePicking) { dateSheet($0) }
         .fontDesign(.rounded)
+    }
+
+    /// « Aujourd'hui », la date dessous, et sur la même ligne le bouton des réglages. Le titre s'aligne sur le rond
+    /// des lignes, le bouton sur le bord du champ de saisie.
+    private var topBar: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Aujourd'hui")
+                    .font(Theme.Typography.touchLargeTitle)
+                    .foregroundStyle(Theme.Palette.encre)
+                    .accessibilityAddTraits(.isHeader)
+                Text(store.currentDay, format: .dayTitle)
+                    .font(Theme.Typography.touchSubtitle)
+                    .foregroundStyle(Theme.Palette.moustache)
+            }
+            Spacer(minLength: 0)
+            Button { isShowingSettings = true } label: {
+                Image(systemName: "gearshape")
+                    .imageScale(.large)
+                    .foregroundStyle(Theme.Palette.moustache)
+                    .frame(width: Theme.Layout.touchTarget, height: Theme.Layout.touchTarget)
+                    .background(Theme.Palette.coussin, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Réglages")
+        }
+        .padding(.leading, Theme.Layout.smallSpacing + (Theme.Layout.touchTarget - Theme.Layout.touchPawPadDiameter) / 2 * scale)
+        .padding(.trailing, Theme.Layout.panelPadding)
+        .padding(.vertical, Theme.Layout.smallSpacing)
+        .background(Theme.Palette.creme)
+        // Les tâches s'effacent en passant sous l'en-tête, comme sous la barre du bas.
+        .background(alignment: .bottom) {
+            LinearGradient(colors: [Theme.Palette.creme, Theme.Palette.creme.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: Theme.Layout.scrollEdgeFade)
+                .offset(y: Theme.Layout.scrollEdgeFade)
+                .allowsHitTesting(false)
+        }
     }
 
     /// Dossier choisi dans la barre, mémorisé sur cet iPhone ; supprimé entre-temps (ou « Tout ») : `nil`.
@@ -95,6 +120,7 @@ struct TodoListView: View {
                 folders: store.folders,
                 onFile: { target in animate { store.file(item.id, in: target) } },
                 onPriority: { isPriority in animate { store.setPriority(item.id, isPriority) } },
+                onRepeat: { rule in animate { store.setRecurrence(item.id, rule) } },
                 onPickDate: { datePicking = .task(item.id) },
                 onComplete: { complete(item.id) },
                 onEdit: { title in
@@ -352,16 +378,6 @@ private extension View {
             .foregroundStyle(Theme.Palette.encre)
             .padding(.top, Theme.Layout.touchSectionGap)
             .padding(.leading, (Theme.Layout.touchTarget - Theme.Layout.touchPawPadDiameter) / 2 * scale)
-    }
-
-    /// iOS 26 : la date du jour sous le grand titre (« Jeudi 29 octobre »).
-    @ViewBuilder
-    func daySubtitle(_ day: Date) -> some View {
-        if #available(iOS 26, *) {
-            navigationSubtitle(day.formatted(.dayTitle))
-        } else {
-            self
-        }
     }
 }
 

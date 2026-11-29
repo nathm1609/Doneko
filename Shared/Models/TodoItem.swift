@@ -8,6 +8,34 @@ protocol Syncable: Identifiable, Codable, Equatable where ID == UUID {
     var lastChange: Date { get }
 }
 
+enum Recurrence: String, Codable, CaseIterable {
+    case daily, weekly, monthly
+
+    var label: String {
+        switch self {
+        case .daily: "Tous les jours"
+        case .weekly: "Toutes les semaines"
+        case .monthly: "Tous les mois"
+        }
+    }
+
+    var unit: Calendar.Component {
+        switch self {
+        case .daily: .day
+        case .weekly: .weekOfYear
+        case .monthly: .month
+        }
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Règle qu'on ne connaît pas (écrite par une version plus récente) : tâche sans répétition, plutôt qu'un fichier
+    /// entier illisible, mis de côté en `.bak`. Le décodage automatique de `TodoItem` prend cette surcharge, plus précise.
+    func decodeIfPresent(_ type: Recurrence.Type, forKey key: Key) throws -> Recurrence? {
+        (try? decodeIfPresent(String.self, forKey: key)).flatMap(Recurrence.init(rawValue:))
+    }
+}
+
 struct TodoItem: Syncable {
     var id = UUID()
     var title: String
@@ -18,6 +46,8 @@ struct TodoItem: Syncable {
     var order: Int
     /// Dossier où la tâche est rangée ; `nil`, ou dossier supprimé entre-temps : seulement dans « Tout ».
     var folderID: UUID?
+    /// Tâche récurrente : une fois faite, sa suivante attend à la prochaine date.
+    var recurrence: Recurrence?
     /// Dernière modification, pour la fusion entre appareils (absente des fichiers de Doneko 1.1).
     var updatedAt: Date?
     /// Tâche supprimée : gardée 30 jours, pour que la suppression l'emporte aussi sur l'autre appareil.

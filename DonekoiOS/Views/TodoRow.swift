@@ -13,6 +13,8 @@ struct TodoRow: View {
     var folders: [Folder] = []
     var onFile: (Folder.ID?) -> Void = { _ in }
     var onPriority: (Bool) -> Void = { _ in }
+    /// Appui long › « Répéter » (`nil` : jamais).
+    var onRepeat: (Recurrence?) -> Void = { _ in }
     /// Appui long › « Échéance… » : le calendrier « Pour quand ? ».
     var onPickDate: () -> Void = {}
     /// Appelé une fois l'animation « coup de patte » terminée.
@@ -98,6 +100,12 @@ struct TodoRow: View {
                             .font(Theme.Typography.touchBody)
                             .foregroundStyle(Theme.Palette.encre)
                             .accessibilityLabel(item.isPriority ? "Prioritaire : \(item.title)" : item.title)
+                        if let rule = item.recurrence {
+                            Image(systemName: "repeat")
+                                .font(Theme.Typography.touchCaption)
+                                .foregroundStyle(Theme.Palette.moustache)
+                                .accessibilityLabel(rule.label)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: Theme.Layout.rowContentSpacing) {
@@ -132,6 +140,15 @@ struct TodoRow: View {
         Button(action: onPickDate) {
             Label("Échéance…", systemImage: "calendar")
         }
+        Picker(selection: Binding(get: { item.recurrence }, set: onRepeat)) {
+            Text("Jamais").tag(Recurrence?.none)
+            ForEach(Recurrence.allCases, id: \.self) { rule in
+                Text(rule.label).tag(Recurrence?.some(rule))
+            }
+        } label: {
+            Label("Répéter", systemImage: "repeat")
+        }
+        .pickerStyle(.menu)
         if !folders.isEmpty {
             Picker(selection: Binding(get: { item.folderID }, set: onFile)) {
                 Text("Aucun dossier").tag(Folder.ID?.none)

@@ -23,7 +23,7 @@ struct DonekoiOSApp: App {
         // Toucher un rappel ouvre l'app : rien de plus à faire.
         _reminders = State(initialValue: Reminders(store: store, onOpen: {}))
         _badge = State(initialValue: Badge(store: store))
-        // « Aujourd'hui », « Réglages », « Pour quand ? » : arrondis et à l'Encre, comme le reste de l'app.
+        // « Réglages », « Pour quand ? » : arrondis et à l'Encre, comme le reste de l'app.
         let encre = UIColor(Theme.Palette.encre)
         UINavigationBar.appearance().largeTitleTextAttributes = [
             .font: Theme.Typography.navigationTitle(.largeTitle), .foregroundColor: encre

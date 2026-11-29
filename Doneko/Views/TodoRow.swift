@@ -18,6 +18,8 @@ struct TodoRow: View {
     /// Clic droit › « Ranger dans » : les dossiers, et le choix (`nil` : aucun dossier).
     var folders: [Folder] = []
     var onFile: (Folder.ID?) -> Void = { _ in }
+    /// Clic droit › « Répéter » (`nil` : jamais).
+    var onRepeat: (Recurrence?) -> Void = { _ in }
     /// Clic droit › « Échéance… » : le calendrier du panneau.
     var onPickDate: () -> Void = {}
     let knockOffRequest: KnockOffRequest?
@@ -96,6 +98,12 @@ struct TodoRow: View {
                         .foregroundStyle(Theme.Palette.encre)
                         .lineLimit(1)
                         .accessibilityLabel(item.isPriority ? "Prioritaire : \(item.title)" : item.title)
+                    if let rule = item.recurrence {
+                        Image(systemName: "repeat")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Palette.moustache)
+                            .accessibilityLabel(rule.label)
+                    }
                 }
                 Spacer(minLength: 0)
                 if let details {
@@ -121,6 +129,12 @@ struct TodoRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu {
             Button("Échéance…", action: onPickDate)
+            Picker("Répéter", selection: Binding(get: { item.recurrence }, set: onRepeat)) {
+                Text("Jamais").tag(Recurrence?.none)
+                ForEach(Recurrence.allCases, id: \.self) { rule in
+                    Text(rule.label).tag(Recurrence?.some(rule))
+                }
+            }
             if !folders.isEmpty {
                 Picker("Ranger dans", selection: Binding(get: { item.folderID }, set: onFile)) {
                     Text("Aucun dossier").tag(Folder.ID?.none)

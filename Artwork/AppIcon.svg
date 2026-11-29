@@ -9,6 +9,6 @@
     </clipPath>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#FBF7F0" filter="url(#ombre)"/>
-  <!-- Illustration AppIcon.png (générée avec Gemini) : agrandie pour que la tête remplisse environ 2/3 de la forme -->
-  <image xlink:href="AppIcon.png" x="21.5" y="21.5" width="981" height="981" clip-path="url(#forme)"/>
+  <!-- Illustration AppIcon.png (générée avec Gemini) : le chat remplit toute la forme, bord à bord -->
+  <image xlink:href="AppIcon.png" x="100" y="100" width="824" height="824" clip-path="url(#forme)"/>
 </svg>
