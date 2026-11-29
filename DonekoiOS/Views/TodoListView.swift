@@ -46,7 +46,7 @@ struct TodoListView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { sync.check() }
+        .refreshable { sync.refresh(); sync.check() }
         .overlay {
             if today.isEmpty, later.isEmpty, done.isEmpty {
                 EmptyState(allDone: false, font: Theme.Typography.touchCaption)

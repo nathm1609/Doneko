@@ -17,6 +17,12 @@ final class PersistenceTests: XCTestCase {
         super.tearDown()
     }
 
+    func testRedownloadLeavesFileOutsideICloudUntouched() throws {
+        try persistence.save(SavedList(items: [TodoItem(title: "Créatine", createdAt: Date(timeIntervalSince1970: 0), order: 0)]))
+        persistence.redownload()
+        XCTAssertEqual(persistence.load().items.map(\.title), ["Créatine"])
+    }
+
     func testLoadWithoutFileReturnsEmptyList() {
         XCTAssertEqual(persistence.load().items, [])
     }
