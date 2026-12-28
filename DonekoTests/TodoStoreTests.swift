@@ -32,11 +32,41 @@ final class TodoStoreTests: XCTestCase {
 
         XCTAssertEqual(store.todos.map(\.title), ["Acheter des croquettes", "Vider la litière"])
         XCTAssertEqual(store.todos.first?.createdAt, clock.current)
+    }
+
+    func testUndoRemovesTheAddedTaskBeforeOlderActions() {
+        store.add("Croquettes")
+        store.complete(store.todos[0].id)
+        XCTAssertTrue(store.add("Litière"))
+
+        store.undo()
+        XCTAssertTrue(store.todos.isEmpty)
+        XCTAssertEqual(store.done.map(\.title), ["Croquettes"])
+
+        store.undo()
+        XCTAssertEqual(store.todos.map(\.title), ["Croquettes"])
+        store.undo()
+        XCTAssertTrue(store.items.isEmpty)
         XCTAssertFalse(store.canUndo)
     }
 
+    func testEditKeepsADateThatIsPartOfTheTitle() {
+        store.add("Préparer la réunion de lundi demain")
+        let id = store.todos[0].id
+
+        store.edit(id, title: "Préparer la réunion de lundi")
+        XCTAssertEqual(due("Préparer la réunion de lundi"), day(1, 16))
+        store.edit(id, title: "Annuler la réunion de lundi !")
+        XCTAssertEqual(due("Annuler la réunion de lundi"), day(1, 16))
+        XCTAssertTrue(store.todos[0].isPriority)
+        store.edit(id, title: "Annuler la réunion de lundi le 20")
+        XCTAssertEqual(due("Annuler la réunion de lundi"), day(1, 20))
+        store.edit(id, title: "Annuler la réunion mardi")
+        XCTAssertEqual(due("Annuler la réunion"), day(1, 19))
+    }
+
     func testAddIgnoresBlankTitle() {
-        store.add("   ")
+        XCTAssertFalse(store.add("   "))
         XCTAssertTrue(store.items.isEmpty)
     }
 
@@ -62,7 +92,8 @@ final class TodoStoreTests: XCTestCase {
         store.undo()
 
         XCTAssertEqual(store.todos.map(\.title), ["A"])
-        XCTAssertFalse(store.canUndo)
+        store.undo() // une seule complétion à annuler : il ne reste que l'ajout
+        XCTAssertTrue(store.items.isEmpty)
     }
 
     func testUndoCompleteRestoresTodoAtSamePlace() {
@@ -106,7 +137,8 @@ final class TodoStoreTests: XCTestCase {
         store.edit(id, title: "A")
 
         XCTAssertEqual(store.todos[0].title, "A")
-        XCTAssertFalse(store.canUndo)
+        store.undo() // rien à annuler que l'ajout
+        XCTAssertTrue(store.items.isEmpty)
     }
 
     func testExclamationMarkAtEndMakesPriorityTaskOnTop() {
@@ -153,7 +185,8 @@ final class TodoStoreTests: XCTestCase {
         store.setPriority(b, true)
         store.undo()
         XCTAssertEqual(store.todos.map(\.title), ["A", "B"])
-        XCTAssertFalse(store.canUndo)
+        store.undo() // le deuxième appel n'a rien changé : c'est l'ajout de B qui s'annule
+        XCTAssertEqual(store.todos.map(\.title), ["A"])
     }
 
     func testMoveDownAndUp() {
@@ -317,7 +350,7 @@ final class TodoStoreTests: XCTestCase {
         XCTAssertEqual(store.summary, "Doneko — 2 tâches sur la table")
     }
 
-    func testUndoIsLastInFirstOutAndKeepsLaterAdds() {
+    func testUndoIsLastInFirstOut() {
         store.add("A")
         let id = store.todos[0].id
         store.complete(id)
@@ -326,11 +359,14 @@ final class TodoStoreTests: XCTestCase {
 
         store.undo() // annule la suppression : A revient, toujours faite
         XCTAssertEqual(store.done.map(\.title), ["A"])
+        store.undo() // annule l'ajout de B
+        XCTAssertTrue(store.todos.isEmpty)
         store.undo() // annule la complétion
-        XCTAssertEqual(store.todos.map(\.title), ["A", "B"])
+        XCTAssertEqual(store.todos.map(\.title), ["A"])
+        store.undo() // annule l'ajout de A
         XCTAssertFalse(store.canUndo)
 
         store.undo() // pile vide : rien ne se passe
-        XCTAssertEqual(store.todos.map(\.title), ["A", "B"])
+        XCTAssertTrue(store.items.isEmpty)
     }
 }

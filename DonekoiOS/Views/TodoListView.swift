@@ -237,7 +237,8 @@ struct TodoListView: View {
             .submitLabel(.send)
             .onSubmit {
                 withAnimation(motion(.easeOut(duration: Theme.Motion.rowAppear))) {
-                    store.add(text, in: folder, due: pickedDate)
+                    // Le toast annulerait désormais l'ajout, pas l'action affichée : on le retire.
+                    if store.add(text, in: folder, due: pickedDate) { toast = nil }
                 }
                 text = ""
                 pickedDate = nil

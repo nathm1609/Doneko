@@ -188,7 +188,7 @@ final class MenuBarController: NSObject {
     private func play(_ animation: IconAnimation) {
         iconAnimation?.invalidate()
         let start = Date()
-        iconAnimation = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+        iconAnimation = Timer.scheduledTimer(withTimeInterval: 1 / animation.frameRate, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self, let button = self.statusItem.button else { return timer.invalidate() }
                 let t = Date().timeIntervalSince(start) / animation.duration
@@ -296,6 +296,10 @@ enum IconAnimation {
         case .snore: Theme.Motion.iconSnore
         }
     }
+
+    /// Images par seconde. Le « z » monte de 2 pt en 1,4 s et revient sans cesse : peu d'images suffisent, et redessiner la
+    /// barre de menu coûte cher en batterie.
+    var frameRate: Double { self == .snore ? Theme.Motion.iconSnoreFrameRate : Theme.Motion.iconFrameRate }
 
     /// Image à l'instant `t` (0 → 1), au repos aux deux bouts. Saut et coup se jouent tête éveillée : le chat se réveille
     /// pour sauter, et pousse la dernière tâche avant de s'endormir.

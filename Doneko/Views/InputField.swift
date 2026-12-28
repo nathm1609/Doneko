@@ -9,7 +9,8 @@ struct InputField: View {
     let dueDate: Date?
     let isPickingDate: Bool
     let onCalendar: () -> Void
-    let onSubmit: (String) -> Void
+    /// `false` : rien à ajouter (champ vide), la saisie reste telle quelle.
+    let onSubmit: (String) -> Bool
     /// ↑ ↓ Espace ⌫, reçues seulement quand le champ est vide (sinon elles servent à la frappe).
     let onListKey: (KeyPress) -> KeyPress.Result
 
@@ -26,8 +27,7 @@ struct InputField: View {
             .focused(isFocused)
             // Entrée ajoute la tâche ; le champ garde le focus pour enchaîner.
             .onSubmit {
-                onSubmit(text)
-                text = ""
+                if onSubmit(text) { text = "" }
             }
             .onKeyPress { press in
                 text.isEmpty ? onListKey(press) : .ignored

@@ -59,7 +59,7 @@ iCloud Drive.
 - **Le coup de patte** : une vraie patte rousse pousse la tâche cochée hors de la table, un toast permet d'annuler
   pendant 5 secondes.
 - **« Tombé aujourd'hui »** : les tâches faites restent visibles jusqu'au lendemain, puis disparaissent toutes seules.
-- Glisser-déposer pour réordonner, double-clic pour modifier, glissement à deux doigts vers la gauche pour supprimer.
+- Glisser-déposer pour réordonner, double-clic pour modifier (cliquer ailleurs garde la modification, Échap l'abandonne), glissement à deux doigts vers la gauche pour supprimer.
 
 **Un chat qui vit**
 - La tête de chat de la barre de menu saute quand une tâche arrive, donne un coup de patte quand elle tombe, cligne
@@ -186,7 +186,7 @@ n'importe où ; en modifiant une tâche, il la range ailleurs.
 | <kbd>↑</kbd> <kbd>↓</kbd> | Choisir une tâche (champ vide) |
 | <kbd>Espace</kbd> | Faire tomber la tâche choisie |
 | <kbd>⌫</kbd> | Supprimer la tâche choisie |
-| <kbd>⌘</kbd><kbd>Z</kbd> | Annuler |
+| <kbd>⌘</kbd><kbd>Z</kbd> | Annuler la dernière action, ajout compris |
 | <kbd>⌘</kbd><kbd>1</kbd> | Dossier « Tout » |
 | <kbd>⌘</kbd><kbd>2</kbd> … <kbd>⌘</kbd><kbd>9</kbd> | Les dossiers, dans l'ordre de la barre |
 | <kbd>Échap</kbd> | Fermer le panneau |

@@ -34,11 +34,15 @@ struct PanelView: View {
                 isPickingDate: datePicking == .newTask,
                 onCalendar: { togglePicking(.newTask) },
                 onSubmit: { title in
-                    withAnimation(motion(.spring(duration: Theme.Motion.rowAppear, bounce: Theme.Motion.settleBounce))) {
+                    let added = withAnimation(motion(.spring(duration: Theme.Motion.rowAppear, bounce: Theme.Motion.settleBounce))) {
                         store.add(title, in: folder, due: pickedDate)
                     }
+                    guard added else { return false }
+                    // Le toast annulerait désormais l'ajout, pas l'action affichée : on le retire.
+                    toast = nil
                     pickedDate = nil
                     datePicking = nil
+                    return true
                 },
                 onListKey: handleListKey
             )
@@ -103,8 +107,8 @@ struct PanelView: View {
             }
         }
         .task(id: toast) {
-            guard toast != nil else { return }
-            try? await Task.sleep(for: .seconds(Theme.Motion.undoToastDuration))
+            // Annulée quand un autre toast arrive : c'est lui qui est affiché, ne pas l'effacer.
+            guard toast != nil, (try? await Task.sleep(for: .seconds(Theme.Motion.undoToastDuration))) != nil else { return }
             withAnimation(motion(.easeOut(duration: Theme.Motion.reducedMotionFade))) { toast = nil }
         }
         // Le curseur est dans le champ à chaque ouverture du panneau.
@@ -180,7 +184,10 @@ struct PanelView: View {
                 folderName: folder == nil ? store.folder(of: item)?.name : nil,
                 folders: store.folders,
                 onFile: { file(item.id, in: $0) },
-                onRepeat: { store.setRecurrence(item.id, $0) },
+                onRepeat: {
+                    store.setRecurrence(item.id, $0)
+                    toast = nil // il annulerait la répétition, pas l'action affichée
+                },
                 onPickDate: { togglePicking(.task(item.id)) },
                 knockOffRequest: knockOffRequest,
                 onComplete: { complete(item) },
@@ -219,6 +226,8 @@ struct PanelView: View {
 
     /// ↑/↓ naviguer, Espace faire tomber, ⌫ supprimer (⌘Z et Échap : raccourcis du panneau).
     private func handleListKey(_ press: KeyPress) -> KeyPress.Result {
+        // Calendrier ouvert : la liste est cachée, aucune touche ne doit y agir.
+        guard datePicking == nil else { return .ignored }
         switch press.key {
         case .downArrow:
             moveSelection(by: 1)
@@ -226,10 +235,13 @@ struct PanelView: View {
             moveSelection(by: -1)
         case .space:
             guard let selection else { return .ignored }
+            // Touche gardée enfoncée : une seule tâche, pas toute la liste (⌫ aussi).
+            guard press.phase != .repeat else { break }
             knockOffRequest = KnockOffRequest(id: selection)
         // La touche ⌫ du Mac envoie U+007F, que ni .delete (U+0008) ni .deleteForward (U+F728) ne couvrent.
         case .delete, .deleteForward, KeyEquivalent("\u{7F}"):
             guard let selection else { return .ignored }
+            guard press.phase != .repeat else { break }
             delete(selection)
         default:
             return .ignored
@@ -355,6 +367,7 @@ struct PanelView: View {
         case .task(let id):
             withAnimation(motion(.spring(duration: Theme.Motion.closeGap, bounce: Theme.Motion.settleBounce))) {
                 store.setDueDate(id, date)
+                toast = nil
             }
         }
         togglePicking(picking)
@@ -365,6 +378,7 @@ struct PanelView: View {
         if target != folder { selectNeighbor(of: id) }
         withAnimation(motion(.spring(duration: Theme.Motion.closeGap, bounce: Theme.Motion.settleBounce))) {
             store.file(id, in: target)
+            toast = nil
         }
     }
 

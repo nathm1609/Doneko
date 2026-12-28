@@ -137,7 +137,8 @@ Les autres icônes utilisent les SF Symbols, en version arrondie quand elle exis
   horizontalement quand elle dépasse.
 - Le dossier choisi filtre la liste (« Aujourd'hui », « Plus tard » et « Tombé aujourd'hui » restent) et reçoit les
   nouvelles tâches. Le choix est mémorisé sur chaque appareil.
-- `#nom` dans la saisie range la tâche, en créant le dossier au besoin : « Lait #courses demain ! ».
+- `#nom` dans la saisie range la tâche, en créant le dossier au besoin : « Lait #courses demain ! ». Un dossier existant
+  peut avoir plusieurs mots (« #Vie perso ») ; un nombre seul (« ticket #42 ») reste dans le titre.
 - Au bout de la ligne, une seule étiquette discrète (12 pt, Moustache, chiffres à chasse fixe) : le dossier (dans
   « Tout ») et l'échéance (« Plus tard »), séparés par un point médian : « courses · Sam. 16 janv. ».
 - Clic droit sur une tâche : « Ranger dans ». Clic droit sur un dossier : « Renommer », « Vers la gauche »,
@@ -225,7 +226,7 @@ L'animation de complétion est la signature de l'app. Tout le reste reste sobre.
   - une tâche part (faite, supprimée) : coup de tête vers la droite (14°) et petite patte levée, comme pour la pousser
     hors de la table, puis léger balancement ; après la dernière, elle s'endort.
 - Tête de la barre de menu au repos, toutes les 6 à 14 s : éveillée, elle cligne des yeux (150 ms) ; endormie, son « z »
-  monte de 2 pt en s'effaçant puis revient (1,4 s).
+  monte de 2 pt en s'effaçant puis revient (1,4 s, à 10 images/s seulement pour ménager la batterie).
 - Panneau vide : la mascotte contente saute de joie en arrivant (montée de 12 pt, retombée avec rebond), avec
   l'image `MascotCheer` le temps du saut (fondu de 120 ms). Un clic la fait sauter de nouveau ; endormie, elle se
   tortille dans son sommeil, puis se rendort.

@@ -24,6 +24,8 @@ final class TodoStore {
     private(set) var doneSince = Date.distantPast
 
     private enum Undo {
+        /// Tâche ajoutée.
+        case added(TodoItem.ID)
         /// Version précédente d'une tâche touchée par complete / delete / edit / file.
         case task(TodoItem)
         /// Dossier supprimé, et les tâches qu'il contenait.
@@ -93,17 +95,22 @@ final class TodoStore {
 
     /// `folder` : dossier choisi dans la barre ; un `#nom` tapé l'emporte.
     /// `due` : date choisie au calendrier ; une date tapée dans la saisie l'emporte.
-    func add(_ input: String, in folder: Folder.ID? = nil, due: Date? = nil) {
+    /// `false` si la saisie ne contient pas de titre : rien n'est ajouté.
+    @discardableResult
+    func add(_ input: String, in folder: Folder.ID? = nil, due: Date? = nil) -> Bool {
         let parsed = parse(input)
-        guard !parsed.title.isEmpty else { return }
+        guard !parsed.title.isEmpty else { return false }
         let folderID = parsed.folder.flatMap(addFolder) ?? folder
         let order = (items.map(\.order).max() ?? -1) + 1
-        items.append(TodoItem(
+        let item = TodoItem(
             title: parsed.title, createdAt: clock.now(), isPriority: parsed.isPriority,
             dueDate: parsed.dueDate ?? due.map(calendar.startOfDay),
             order: order, folderID: folderID, recurrence: parsed.recurrence, updatedAt: stamp(after: nil)
-        ))
+        )
+        items.append(item)
+        undoStack.append(.added(item.id))
         save()
+        return true
     }
 
     func complete(_ id: TodoItem.ID) {
@@ -165,9 +172,12 @@ final class TodoStore {
 
     /// Le titre suit les mêmes règles qu'à l'ajout : « ! » final = prioritaire, son absence retire la priorité.
     /// Une date ou un `#nom` tapés remplacent l'échéance ou le dossier ; sans eux, ils restent les mêmes.
+    /// Une date déjà au bout du titre en fait partie : « Réunion de lundi » ne perd pas son « lundi ».
     func edit(_ id: TodoItem.ID, title input: String) {
-        let parsed = parse(input)
-        guard !parsed.title.isEmpty, index(of: id) != nil else { return }
+        guard let title = items.first(where: { $0.id == id })?.title else { return }
+        let bare = parse(title).title
+        let parsed = parse(input, keeping: title.hasPrefix(bare) ? String(title.dropFirst(bare.count)) : "")
+        guard !parsed.title.isEmpty else { return }
         // Avant de prendre la position de la tâche : créer le dossier enregistre, et peut réordonner la liste.
         let folderID = parsed.folder.flatMap(addFolder)
         guard let i = index(of: id) else { return }
@@ -276,10 +286,12 @@ final class TodoStore {
     /// Fin de saisie : « ! » (un ou plusieurs) = prioritaire, et une date en français (« demain », « lundi »,
     /// « le 20 », « le 25 décembre ») et une récurrence (« tous les jours »), dans n'importe quel ordre ; n'importe où,
     /// `#nom` range la tâche dans ce dossier. Tous sont retirés du titre.
-    private func parse(_ input: String) -> (title: String, isPriority: Bool, dueDate: Date?, folder: String?, recurrence: Recurrence?) {
+    /// `ending` : fin de titre à garder telle quelle, même si elle ressemble à une date.
+    private func parse(_ input: String, keeping ending: String = "") -> (title: String, isPriority: Bool, dueDate: Date?, folder: String?, recurrence: Recurrence?) {
         var title = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let folder = Self.stripFolder(&title)
+        let folder = stripFolder(&title)
         let priorityFirst = Self.stripPriority(&title)
+        if !ending.isEmpty, title.hasSuffix(ending) { return (title, priorityFirst, nil, folder, nil) }
         // Avant la date, car « chaque lundi » finit comme une date ; après aussi : « Loyer tous les mois le 5 ».
         var recurrence = stripRecurrence(&title)
         let dueDate = stripDueDate(&title)
@@ -309,9 +321,23 @@ final class TodoStore {
 
     private static let weekdays = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
 
-    /// Premier `#nom` (lettres, chiffres, « - », « _ ») en début de saisie ou après une espace.
-    private static func stripFolder(_ title: inout String) -> String? {
-        guard let match = title.firstMatch(of: #/(?:^|\s+)#([\w-]+)/#) else { return nil }
+    /// `#nom` en début de saisie ou après une espace : un dossier existant, même en plusieurs mots (« #Vie perso »),
+    /// sinon le premier nom (lettres, chiffres, « - », « _ ») qui contient une lettre : « ticket #42 » n'en est pas un.
+    private func stripFolder(_ title: inout String) -> String? {
+        // Le nom le plus long d'abord : « Vie perso » avant « Vie ».
+        for folder in liveFolders.sorted(by: { $0.name.count > $1.name.count }) {
+            let name = NSRegularExpression.escapedPattern(for: folder.name.folding(options: .diacriticInsensitive, locale: nil))
+            // Sans accents, comme `folder(named:)`, à condition que le texte garde sa longueur.
+            let plain = title.folding(options: .diacriticInsensitive, locale: nil)
+            guard plain.count == title.count,
+                  let found = plain.range(of: #"(?i)(?:^|\s+)#"# + name + #"(?![\w-])"#, options: .regularExpression) else { continue }
+            let start = title.index(title.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: found.lowerBound))
+            let end = title.index(start, offsetBy: plain.distance(from: found.lowerBound, to: found.upperBound))
+            title.removeSubrange(start..<end)
+            title = title.trimmingCharacters(in: .whitespaces)
+            return folder.name
+        }
+        guard let match = title.matches(of: #/(?:^|\s+)#([\w-]+)/#).first(where: { $0.1.contains(where: \.isLetter) }) else { return nil }
         title.removeSubrange(match.range)
         title = title.trimmingCharacters(in: .whitespaces)
         return String(match.1)
@@ -391,11 +417,14 @@ final class TodoStore {
         save()
     }
 
-    /// Défait la dernière action : la tâche revient dans son état d'avant (réinsérée si elle a été supprimée), ou le
+    /// Défait la dernière action : la tâche ajoutée s'en va, la tâche revient dans son état d'avant (réinsérée si elle a été supprimée), ou le
     /// dossier supprimé revient avec ses tâches. Une tâche garde sa place actuelle : un glisser-déposer fait depuis
     /// ne s'annule pas avec elle. Ce qui revient est daté de maintenant, pour l'emporter aussi sur l'autre appareil.
     func undo() {
         switch undoStack.popLast() {
+        case .added(let id):
+            guard let i = index(of: id) else { return }
+            tombstones.append(buried(items.remove(at: i)))
         case .task(var previous):
             let current = items.first { $0.id == previous.id } ?? tombstones.first { $0.id == previous.id }
             previous.updatedAt = stamp(after: (current ?? previous).lastChange)
@@ -491,8 +520,11 @@ final class TodoStore {
         tombstones += purged.map(buried)
         // Une annulation ne doit ramener aucune version d'une tâche purgée.
         undoStack.removeAll {
-            if case .task(let item) = $0 { return ids.contains(item.id) }
-            return false
+            switch $0 {
+            case .added(let id): ids.contains(id)
+            case .task(let item): ids.contains(item.id)
+            case .folder: false
+            }
         }
         save()
     }

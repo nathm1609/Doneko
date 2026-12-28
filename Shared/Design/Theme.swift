@@ -152,6 +152,9 @@ enum Theme {
         static let iconIdleDelay = 6.0...14.0
         static let iconBlink = 0.15
         static let iconSnore = 1.4
+        /// Images par seconde des animations de la tête, et du « z » (plus lent, joué souvent : économe en batterie).
+        static let iconFrameRate = 60.0
+        static let iconSnoreFrameRate = 10.0
         static let iconZLift: CGFloat = 2
         /// Mascotte du panneau vide : saut de joie (tout est fait, clic) et tortillement dans son sommeil (clic).
         static let mascotHopRise = 0.16

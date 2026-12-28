@@ -81,10 +81,11 @@ struct TodoRow: View {
                     .focused($isEditFocused)
                     .onSubmit { finishEditing(saving: true) }
                     .onExitCommand { finishEditing(saving: false) }
-                    // Clic ailleurs : on abandonne la modification.
+                    // Clic ailleurs, ou ligne qui s'en va (autre dossier, calendrier) : la modification est gardée.
                     .onChange(of: isEditFocused) { _, focused in
-                        if !focused { finishEditing(saving: false) }
+                        if !focused { finishEditing(saving: true) }
                     }
+                    .onDisappear { finishEditing(saving: true) }
             } else {
                 HStack(spacing: Theme.Layout.smallSpacing) {
                     if item.isPriority {
