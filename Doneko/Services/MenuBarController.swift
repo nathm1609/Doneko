@@ -7,6 +7,9 @@ import SwiftUI
 @MainActor
 final class MenuBarController: NSObject {
     private let store: TodoStore
+    private let status: AppStatus
+    private let updater: Updater
+    private let backup: DailyBackup
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     /// Non activant, comme Spotlight : il prend le clavier sans que macOS ait à activer l'app (activation
     /// souvent refusée pour une app de barre de menu, ce qui cachait le panneau).
@@ -19,14 +22,19 @@ final class MenuBarController: NSObject {
     private var lastRemaining: Int?
     private var iconAnimation: Timer?
 
-    init(store: TodoStore) {
+    init(store: TodoStore, status: AppStatus, updater: Updater, backup: DailyBackup) {
         self.store = store
+        self.status = status
+        self.updater = updater
+        self.backup = backup
         super.init()
 
         let hosting = NSHostingController(rootView: PanelView(
             store: store,
             close: { [weak self] in self?.hide() },
-            openSettings: { [weak self] in self?.openSettings() }
+            openSettings: { [weak self] in self?.openSettings() },
+            status: status,
+            updater: updater
         ))
         hosting.sizingOptions = .preferredContentSize
         panel.contentViewController = hosting
@@ -55,7 +63,7 @@ final class MenuBarController: NSObject {
     }
 
 
-    /// Ouvre le panneau (icône ou ⌃⌥⌘D), curseur dans le champ.
+    /// Ouvre le panneau, curseur dans le champ.
     func show() {
         let screen = statusItem.button?.window?.screen ?? NSScreen.main
         topLeft = Self.panelTopLeft(
@@ -77,7 +85,7 @@ final class MenuBarController: NSObject {
     /// Fenêtre « Réglages » : le panneau se ferme, la fenêtre passe au premier plan.
     @objc func openSettings() {
         hide()
-        let window = settingsWindow ?? Self.makeSettingsWindow()
+        let window = settingsWindow ?? Self.makeSettingsWindow(status: status, updater: updater, backup: backup)
         settingsWindow = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -86,8 +94,8 @@ final class MenuBarController: NSObject {
 
     /// À la taille de son contenu : sans `preferredContentSize`, le formulaire (qui défile) ne donne aucune
     /// hauteur et la fenêtre s'ouvre réduite à sa barre de titre.
-    static func makeSettingsWindow() -> NSWindow {
-        let hosting = NSHostingController(rootView: SettingsView())
+    static func makeSettingsWindow(status: AppStatus, updater: Updater, backup: DailyBackup) -> NSWindow {
+        let hosting = NSHostingController(rootView: SettingsView(status: status, updater: updater, backup: backup))
         hosting.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: hosting)
         window.title = "Réglages"
@@ -126,7 +134,8 @@ final class MenuBarController: NSObject {
         return menu
     }()
 
-    private func toggle() {
+    /// Ouvre ou referme le panneau (clic sur l'icône, ⌃⌥⌘D).
+    func toggle() {
         // Cliquer sur l'icône panneau ouvert le ferme d'abord (perte d'activation) : ne pas le rouvrir aussitôt.
         if panel.isVisible || Date().timeIntervalSince(lastHide) < 0.3 {
             hide()
@@ -135,11 +144,11 @@ final class MenuBarController: NSObject {
         }
     }
 
-    /// Clic dans une autre app : le panneau se ferme, comme un menu. Une fenêtre système de l'app
+    /// Clic dans une autre app ou dans les réglages : le panneau se ferme, comme un menu. Une fenêtre système de l'app
     /// (indicateur de source de saisie) qui prend la main un instant ne compte pas.
     @objc private func panelDidResignKey() {
         DispatchQueue.main.async {
-            if NSApp.keyWindow == nil { self.hide() }
+            if NSApp.keyWindow == nil || NSApp.keyWindow === self.settingsWindow { self.hide() }
         }
     }
 
@@ -188,7 +197,7 @@ final class MenuBarController: NSObject {
     private func play(_ animation: IconAnimation) {
         iconAnimation?.invalidate()
         let start = Date()
-        iconAnimation = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+        iconAnimation = Timer.scheduledTimer(withTimeInterval: 1 / animation.frameRate, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self, let button = self.statusItem.button else { return timer.invalidate() }
                 let t = Date().timeIntervalSince(start) / animation.duration
@@ -296,6 +305,10 @@ enum IconAnimation {
         case .snore: Theme.Motion.iconSnore
         }
     }
+
+    /// Images par seconde. Le « z » monte de 2 pt en 1,4 s et revient sans cesse : peu d'images suffisent, et redessiner la
+    /// barre de menu coûte cher en batterie.
+    var frameRate: Double { self == .snore ? Theme.Motion.iconSnoreFrameRate : Theme.Motion.iconFrameRate }
 
     /// Image à l'instant `t` (0 → 1), au repos aux deux bouts. Saut et coup se jouent tête éveillée : le chat se réveille
     /// pour sauter, et pousse la dernière tâche avant de s'endormir.

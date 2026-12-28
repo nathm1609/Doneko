@@ -16,6 +16,8 @@ struct FolderBar: View {
     @State private var isCreating = false
     @State private var draft = ""
     @FocusState private var isNameFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var chips
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -47,6 +49,7 @@ struct FolderBar: View {
                     .accessibilityLabel("Nouveau dossier")
                 }
             }
+            .animation(reduceMotion ? nil : .spring(duration: Theme.Motion.closeGap, bounce: Theme.Motion.settleBounce), value: selection)
         }
     }
 
@@ -58,7 +61,10 @@ struct FolderBar: View {
                 .foregroundStyle(isSelected ? Theme.Palette.encre : Theme.Palette.moustache)
                 .padding(.horizontal, Theme.Layout.folderChipPadding)
                 .frame(height: Theme.Layout.folderChipHeight)
-                .background(isSelected ? Theme.Palette.coussin : .clear, in: Capsule())
+                .background {
+                    // Le fond glisse d'une pastille à l'autre.
+                    if isSelected { Capsule().fill(Theme.Palette.coussin).matchedGeometryEffect(id: "selection", in: chips) }
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.pressable)

@@ -3,7 +3,8 @@ import CryptoKit
 import Observation
 
 /// Réglage « Mise à jour » : la dernière release GitHub et, si elle est plus récente, son `Doneko.dmg` installé à la
-/// place de l'app, puis relancé. Rien ne passe par le réseau tant qu'on n'a pas cliqué.
+/// place de l'app, puis relancé. Une fois par jour, Doneko demande à GitHub le numéro de la dernière version, rien de plus ;
+/// rien n'est téléchargé ni installé sans clic.
 @MainActor @Observable
 final class Updater {
     struct Release: Equatable {
@@ -19,6 +20,26 @@ final class Updater {
     }
 
     private(set) var state = State.idle
+    @ObservationIgnored private var lastCheck = Date.distantPast
+
+    /// Version plus récente à annoncer dans le panneau.
+    var newVersion: String? {
+        if case .available(let release) = state { release.version } else { nil }
+    }
+
+    /// Recherche du jour, discrète : un échec ne s'affiche pas, elle sera refaite.
+    func checkDaily(clock: Clock = SystemClock()) async {
+        switch state {
+        case .checking, .installing, .available: return
+        case .idle, .upToDate, .checkFailed, .installFailed: break
+        }
+        guard clock.now().timeIntervalSince(lastCheck) >= 24 * 3600 else { return }
+        guard let release = try? await Self.fetchLatest() else { return }
+        lastCheck = clock.now()
+        // Une recherche lancée à la main entre-temps l'emporte.
+        guard state != .checking, state != .installing else { return }
+        if Self.isVersion(release.version, newerThan: Self.currentVersion) { state = .available(release) }
+    }
 
     static let latestRelease = URL(string: "https://api.github.com/repos/nathm1609/Doneko/releases/latest")!
     static var currentVersion: String {
@@ -28,15 +49,19 @@ final class Updater {
     func check() async {
         state = .checking
         do {
-            var request = URLRequest(url: Self.latestRelease)
-            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let release = try Self.release(from: data)
+            let release = try await Self.fetchLatest()
             state = Self.isVersion(release.version, newerThan: Self.currentVersion) ? .available(release) : .upToDate
         } catch {
             NSLog("Doneko : recherche de mise à jour impossible (\(error))")
             state = .checkFailed
         }
+    }
+
+    private static func fetchLatest() async throws -> Release {
+        var request = URLRequest(url: latestRelease)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return try release(from: data)
     }
 
     func install(_ release: Release) async {

@@ -7,6 +7,8 @@ struct PawPad: View {
     var isHovered = false
     var diameter = Theme.Layout.pawPadDiameter
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack {
             Circle()
@@ -17,14 +19,21 @@ struct PawPad: View {
                 Image(systemName: "checkmark")
                     .font(.system(size: glyphSize, weight: .bold))
                     .foregroundStyle(Theme.Palette.checkmark)
+                    .transition(pop)
             } else if isHovered {
                 Image(systemName: "pawprint.fill")
                     .font(.system(size: glyphSize))
                     .foregroundStyle(Theme.Palette.mandarine)
+                    .transition(pop)
             }
         }
+        .animation(reduceMotion ? nil : .spring(duration: Theme.Motion.padPop, bounce: Theme.Motion.padPopBounce), value: isHovered)
         .frame(width: diameter, height: diameter)
         .contentShape(Circle())
+    }
+
+    private var pop: AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: Theme.Motion.padPopScale).combined(with: .opacity)
     }
 
     private var glyphSize: CGFloat { diameter * Theme.Layout.pawPadGlyphRatio }

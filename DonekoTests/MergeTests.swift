@@ -133,6 +133,31 @@ final class MergeTests: XCTestCase {
         XCTAssertEqual(phone.done, [])
     }
 
+    func testUndoKeepsWhatTheOtherDeviceChanged() {
+        let mac = TodoStore(persistence: shared, clock: macClock)
+        mac.add("Lait")
+        let lait = id("Lait", in: mac)
+        mac.setPriority(lait, true)
+        let phone = TodoStore(persistence: shared, clock: phoneClock)
+        phoneClock.current += 60
+        phone.edit(lait, title: "Lait entier !")
+        mac.reloadIfChangedOnDisk()
+
+        mac.undo()
+        XCTAssertEqual(mac.todos.map(\.title), ["Lait entier"])
+        XCTAssertEqual(mac.todos.map(\.isPriority), [false])
+    }
+
+    func testTasksWithTheSameOrderCanBeMoved() throws {
+        let date = macClock.current
+        try shared.save(SavedList(items: ["A", "B", "C"].map { TodoItem(title: $0, createdAt: date, order: 5) }))
+        let mac = TodoStore(persistence: shared, clock: macClock)
+        let before = mac.todos
+
+        mac.move(before[0].id, to: before[2].id)
+        XCTAssertEqual(mac.todos.map(\.id), [before[1].id, before[2].id, before[0].id])
+    }
+
     func testDeletedTasksAreForgottenAfterThirtyDays() {
         let mac = TodoStore(persistence: shared, clock: macClock)
         mac.add("Lait")

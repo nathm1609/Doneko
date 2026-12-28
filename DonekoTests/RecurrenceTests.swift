@@ -101,6 +101,20 @@ final class RecurrenceTests: XCTestCase {
         XCTAssertEqual(store.todos.map(\.dueDate), [day(2, 1)])
     }
 
+    func testMonthlyOnThe31stComesBackToThe31stAfterAShortMonth() {
+        store.add("Loyer tous les mois le 31")
+        for (month, last) in [(2, 28), (3, 31), (4, 30), (5, 31)] {
+            clock.current = store.todos[0].dueDate!
+            store.complete(store.todos[0].id)
+            XCTAssertEqual(store.todos[0].dueDate, day(month, last))
+        }
+        // Une date choisie à la main devient le nouveau jour du mois.
+        store.setDueDate(store.todos[0].id, day(6, 28))
+        clock.current = day(6, 28)!
+        store.complete(store.todos[0].id)
+        XCTAssertEqual(store.todos[0].dueDate, day(7, 28))
+    }
+
     func testMonthlyWithoutDateStartsFromToday() {
         store.add("Loyer tous les mois")
         store.complete(store.todos[0].id)

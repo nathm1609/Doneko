@@ -39,6 +39,27 @@ final class FolderTests: XCTestCase {
         XCTAssertEqual(task("Pain").folderID, store.folders[0].id)
     }
 
+    func testHashtagFindsAFolderOfSeveralWords() {
+        store.addFolder("Vie")
+        let perso = store.addFolder("Vie privée")
+        store.add("Ranger #vie privee demain")
+        store.add("Trier #Vie")
+        store.add("Lire #vie-perso")
+
+        XCTAssertEqual(task("Ranger").folderID, perso)
+        XCTAssertEqual(store.folder(of: task("Trier"))?.name, "Vie")
+        XCTAssertEqual(store.folder(of: task("Lire"))?.name, "vie-perso")
+    }
+
+    func testANumberAfterAHashStaysInTheTitle() {
+        store.add("Voir le ticket #42")
+        store.add("Fermer #42 #travail")
+
+        XCTAssertNil(task("Voir le ticket #42").folderID)
+        XCTAssertEqual(store.folder(of: task("Fermer #42"))?.name, "travail")
+        XCTAssertEqual(store.folders.map(\.name), ["travail"])
+    }
+
     func testChosenFolderReceivesNewTasksAndFiltersTheLists() {
         let maison = store.addFolder("Maison")
         store.add("Litière", in: maison)

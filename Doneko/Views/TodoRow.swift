@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Demande de coup de patte venue du clavier (Espace). Le jeton rend chaque demande unique.
-struct KnockOffRequest: Equatable {
+/// Demande venue du clavier : coup de patte (Espace) ou modification (Entrée). Le jeton rend chaque demande unique.
+struct RowRequest: Equatable {
+    enum Action { case knockOff, edit }
     let id: TodoItem.ID
+    let action: Action
     let token = UUID()
 }
 
@@ -13,6 +15,8 @@ struct TodoRow: View {
     let isSelected: Bool
     /// Échéance affichée à droite (section « Plus tard »).
     var showsDueDate = false
+    /// Jours de retard, 0 si l'échéance n'est pas passée.
+    var daysLate = 0
     /// Nom du dossier, discret au bout de la ligne (dans « Tout »).
     var folderName: String?
     /// Clic droit › « Ranger dans » : les dossiers, et le choix (`nil` : aucun dossier).
@@ -22,12 +26,14 @@ struct TodoRow: View {
     var onRepeat: (Recurrence?) -> Void = { _ in }
     /// Clic droit › « Échéance… » : le calendrier du panneau.
     var onPickDate: () -> Void = {}
-    let knockOffRequest: KnockOffRequest?
+    /// Clic droit › « Prioritaire ».
+    var onPriority: (Bool) -> Void = { _ in }
+    let request: RowRequest?
     /// Appelé une fois l'animation « coup de patte » terminée.
     let onComplete: () -> Void
     /// Fin de la modification : le nouveau titre, ou nil si elle a été abandonnée.
     let onEditEnd: (String?) -> Void
-    /// Glissement à deux doigts vers la gauche.
+    /// Glissement à deux doigts vers la gauche, ou clic droit › « Supprimer ».
     let onDelete: () -> Void
 
     /// Étapes du coup de patte : coche Matcha → patte qui touche la ligne → chute hors de la table.
@@ -58,8 +64,12 @@ struct TodoRow: View {
                 paw(from: pawStart)
             }
         }
-        .onChange(of: knockOffRequest) { _, request in
-            if request?.id == item.id { knockOff() }
+        .onChange(of: request) { _, request in
+            guard let request, request.id == item.id else { return }
+            switch request.action {
+            case .knockOff: knockOff()
+            case .edit: startEditing()
+            }
         }
         .swipeToDelete(isEnabled: !isEditing && phase == .idle, onDelete: onDelete)
     }
@@ -81,10 +91,11 @@ struct TodoRow: View {
                     .focused($isEditFocused)
                     .onSubmit { finishEditing(saving: true) }
                     .onExitCommand { finishEditing(saving: false) }
-                    // Clic ailleurs : on abandonne la modification.
+                    // Clic ailleurs, ou ligne qui s'en va (autre dossier, calendrier) : la modification est gardée.
                     .onChange(of: isEditFocused) { _, focused in
-                        if !focused { finishEditing(saving: false) }
+                        if !focused { finishEditing(saving: true) }
                     }
+                    .onDisappear { finishEditing(saving: true) }
             } else {
                 HStack(spacing: Theme.Layout.smallSpacing) {
                     if item.isPriority {
@@ -92,11 +103,13 @@ struct TodoRow: View {
                             .fill(Theme.Palette.sakura)
                             .frame(width: Theme.Layout.priorityDotSize, height: Theme.Layout.priorityDotSize)
                             .accessibilityHidden(true)
+                            .transition(reduceMotion ? .opacity : .scale)
                     }
                     Text(item.title)
                         .font(Theme.Typography.task)
                         .foregroundStyle(Theme.Palette.encre)
-                        .lineLimit(1)
+                        .lineLimit(Theme.Layout.rowTitleLines)
+                        .help(item.title)
                         .accessibilityLabel(item.isPriority ? "Prioritaire : \(item.title)" : item.title)
                     if let rule = item.recurrence {
                         Image(systemName: "repeat")
@@ -107,17 +120,18 @@ struct TodoRow: View {
                 }
                 Spacer(minLength: 0)
                 if let details {
-                    Text(details.text)
+                    details.text
                         .font(Theme.Typography.caption)
                         .monospacedDigit()
-                        .foregroundStyle(Theme.Palette.moustache)
                         .lineLimit(1)
+                        .layoutPriority(1)
                         .accessibilityLabel(details.spoken)
                 }
             }
         }
         .padding(.horizontal, Theme.Layout.rowHorizontalPadding)
-        .frame(height: Theme.Layout.rowHeight)
+        .padding(.vertical, Theme.Layout.rowVerticalPadding)
+        .frame(minHeight: Theme.Layout.rowHeight)
         .background(
             (isHovered || isSelected) && phase == .idle ? Theme.Palette.coussin : .clear,
             in: RoundedRectangle(cornerRadius: Theme.Layout.rowCornerRadius)
@@ -128,6 +142,8 @@ struct TodoRow: View {
         .accessibilityAction(named: "Modifier", startEditing)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu {
+            Button("Modifier", action: startEditing)
+            Toggle("Prioritaire", isOn: Binding(get: { item.isPriority }, set: onPriority))
             Button("Échéance…", action: onPickDate)
             Picker("Répéter", selection: Binding(get: { item.recurrence }, set: onRepeat)) {
                 Text("Jamais").tag(Recurrence?.none)
@@ -143,16 +159,34 @@ struct TodoRow: View {
                     }
                 }
             }
+            Divider()
+            Button("Supprimer", role: .destructive, action: onDelete)
         }
     }
 
-    /// Dossier et échéance en une seule étiquette discrète au bout de la ligne : « courses · Sam. 16 janv. ».
-    private var details: (text: String, spoken: String)? {
+    /// Dossier et échéance en une seule étiquette discrète au bout de la ligne : « courses · Sam. 16 janv. ». Un retard
+    /// se voit à sa couleur et se lit : « maison · Hier ».
+    private var details: (text: Text, spoken: String)? {
         let due = showsDueDate ? item.dueDate?.formatted(.dueDate) : nil
-        let text = [folderName, due].compactMap { $0 }
-        guard !text.isEmpty else { return nil }
-        let spoken = [folderName.map { "Dossier \($0)" }, due.map { "échéance \($0)" }].compactMap { $0 }
-        return (text.joined(separator: " · "), spoken.joined(separator: ", "))
+        let label = [folderName, due].compactMap { $0 }
+        guard !label.isEmpty || daysLate > 0 else { return nil }
+        var text = Text((label + (daysLate > 0 && !label.isEmpty ? [""] : [])).joined(separator: " · "))
+            .foregroundStyle(Theme.Palette.moustache)
+        var spoken = [folderName.map { "Dossier \($0)" }, due.map { "échéance \($0)" }].compactMap { $0 }
+        if daysLate > 0 {
+            text = Text("\(text)\(Text(lateLabel).foregroundStyle(Theme.Palette.griotte))")
+            spoken.append("en retard, \(lateLabel)")
+        }
+        return (text, spoken.joined(separator: ", "))
+    }
+
+    /// « Hier », « Il y a 5 j », puis la date au-delà d'un mois.
+    private var lateLabel: String {
+        switch daysLate {
+        case 1: "Hier"
+        case ...30: "Il y a \(daysLate) j"
+        default: item.dueDate?.formatted(.oldDueDate) ?? ""
+        }
     }
 
     /// Patte rousse qui entre par le bord gauche de la ligne (la liste coupe ce qui dépasse), se pose sur le rond, recule

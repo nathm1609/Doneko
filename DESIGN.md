@@ -53,6 +53,7 @@ Couleurs nommées pour être utilisées telles quelles dans le code (`Color("Man
 | **Moustache** | Texte secondaire, tâches faites, séparateurs | `#6D6874` | `#90889A` |
 | **Matcha** | Confirmation, coche validée | `#5DB27F` | `#6FC892` |
 | **Sakura** | Priorité (`!`) | `#F2668B` | `#FF7FA0` |
+| **Griotte** | Retard et problème, en texte (Sakura est trop pâle pour ça en clair) | `#BF3459` | `#FF7FA0` |
 
 Règles :
 - La Mandarine est rare : focus, coche au survol, mascotte, compteur. Pas de grands aplats orange.
@@ -120,15 +121,23 @@ Les autres icônes utilisent les SF Symbols, en version arrondie quand elle exis
   82 % : le bureau transparaît à peine. Filet de bord Encre à 8 %, 0,5 pt. « Réduire la transparence » : Crème plein.
 - Champ de saisie : fond Coussin, cerclé d'un filet Mandarine de 1 pt quand il a le curseur.
 - Ordre vertical : champ de saisie → barre de dossiers → tâches à faire → section repliable « Tombé aujourd'hui » → barre basse discrète (bouton réglages ; quitter passe par le clic droit sur l'icône ou ⌘Q).
-- Hauteur d'une ligne : 32 pt, espacement 2 pt, coins 8 pt, fond Coussin uniquement au survol ou à la sélection clavier.
+- Hauteur d'une ligne : 32 pt (un long titre passe sur deux lignes ; au-delà il est coupé, l'info-bulle le montre en entier), espacement 2 pt, coins 8 pt, fond Coussin uniquement au survol ou à la sélection clavier.
 - Tâche prioritaire : petit point Sakura à gauche du texte, remontée en haut de liste.
+- Tâche en retard : au bout de la ligne, le retard en Griotte (« Hier », « Il y a 5 j », la date au-delà d'un mois).
+- Barre basse, à droite : un problème (Griotte, triangle) ou, sinon, la nouvelle version (Moustache). Un clic ouvre les
+  réglages, où le problème est expliqué sous le réglage concerné. Notifications refusées par macOS : simple invitation
+  « Activer les rappels » (Moustache, cloche barrée) qui ouvre les réglages du Mac. Rien à dire : rien d'affiché.
 
 ### Échéance au calendrier
 - Au bout du champ : le bouton calendrier (SF Symbol `calendar`, Moustache, Mandarine quand le calendrier est
   ouvert), ou la date choisie pour la prochaine tâche (« Ven. 25 déc. », 12 pt). Une date tapée l'emporte.
-- « Pour quand ? » s'ouvre à la place des tâches : titre de section, la tâche visée s'il y en a une, calendrier en
-  français (lundi en premier, jours passés grisés), puis « Sans échéance » et « OK ». Un clic sur un jour le choisit
-  et referme ; « OK » valide le jour sélectionné (aujourd'hui sans date) ; Échap referme sans rien changer.
+- « Pour quand ? » s'ouvre à la place des tâches : titre de section, la tâche visée s'il y en a une, raccourcis en
+  pastilles (« Aujourd'hui », « Demain », « Lundi », « Dans 7 j »), mois en français, puis « Sans échéance » et
+  « Annuler ». Un clic sur un jour ou un raccourci le choisit et referme ; Échap referme sans rien changer.
+- Le mois (Mac) : lundi en premier, cases de 28 pt, toujours six semaines pour que le panneau ne change pas de hauteur.
+  Jour choisi : disque Mandarine, chiffre sombre dans les deux modes ; aujourd'hui : point Mandarine ; survol : disque
+  Coussin ; jours passés et boutons inactifs à 35 %. Les jours glissent dans le sens du mois demandé.
+- iPhone : calendrier du système, avec « OK » qui valide le jour sélectionné.
 - Clic droit sur une tâche : « Échéance… » ouvre le même calendrier pour elle.
 
 ### Dossiers
@@ -137,7 +146,8 @@ Les autres icônes utilisent les SF Symbols, en version arrondie quand elle exis
   horizontalement quand elle dépasse.
 - Le dossier choisi filtre la liste (« Aujourd'hui », « Plus tard » et « Tombé aujourd'hui » restent) et reçoit les
   nouvelles tâches. Le choix est mémorisé sur chaque appareil.
-- `#nom` dans la saisie range la tâche, en créant le dossier au besoin : « Lait #courses demain ! ».
+- `#nom` dans la saisie range la tâche, en créant le dossier au besoin : « Lait #courses demain ! ». Un dossier existant
+  peut avoir plusieurs mots (« #Vie perso ») ; un nombre seul (« ticket #42 ») reste dans le titre.
 - Au bout de la ligne, une seule étiquette discrète (12 pt, Moustache, chiffres à chasse fixe) : le dossier (dans
   « Tout ») et l'échéance (« Plus tard »), séparés par un point médian : « courses · Sam. 16 janv. ».
 - Clic droit sur une tâche : « Ranger dans ». Clic droit sur un dossier : « Renommer », « Vers la gauche »,
@@ -150,7 +160,8 @@ Les autres icônes utilisent les SF Symbols, en version arrondie quand elle exis
   (« chaque » marche aussi) : « Créatine tous les jours ». Clic droit (appui long sur l'iPhone) : « Répéter ».
 - Sur la ligne, après le titre : SF Symbol `repeat`, Moustache, taille de l'étiquette.
 - Une fois tombée, la tâche part dans « Tombé aujourd'hui » et sa suivante attend dans « Plus tard ». Des jours manqués
-  ne s'accumulent pas : une seule tâche reste sur la table.
+  ne s'accumulent pas : une seule tâche reste sur la table. « Tous les mois le 31 » s'arrête au dernier jour des mois
+  plus courts, puis revient au 31.
 
 ---
 
@@ -208,12 +219,18 @@ L'animation de complétion est la signature de l'app. Tout le reste reste sobre.
 
 **Autres mouvements**
 - Ouverture du panneau : apparition native, aucun effet ajouté.
-- Ajout d'une tâche : la ligne apparaît en glissant légèrement du haut (200 ms).
+- Ajout d'une tâche : elle est posée sur la table, descend de 16 pt un peu de travers (−2°) et se stabilise (380 ms).
+- Tâche tombée : la tête ravie du chat (`MascotCheer`, 32 pt) sort de derrière le toast, regarde 1,8 s, puis se cache.
+  Pas quand la table est rase : la mascotte de la liste vide fête déjà ça.
+- Table rase : des empreintes Mandarine (45 %) traversent la table derrière la mascotte, une toutes les 90 ms, et
+  s'effacent.
+- Rond : l'empreinte au survol et la coche jaillissent (220 ms). « Tombé aujourd'hui (3) » : le nombre roule.
+- Barre de dossiers : le fond glisse d'une pastille à l'autre.
 - Toast d'annulation : capsule Encre à l'ombre douce, qui monte depuis le bas et disparaît après 5 s.
 - Appui sur un bouton (rond, pastilles, calendrier, ⚙︎, « Annuler ») : il se resserre dès l'appui (94 %, 100 ms),
   sans attendre le relâchement ; il pâlit à la place si on réduit les animations.
-- Tout ce qui se range sans élan (ajout, lignes qui remontent, toast) suit un ressort amorti, sans rebond. Seuls les
-  gestes qui ont de l'élan dépassent un peu : la tâche poussée hors de la table, le glisser pour supprimer.
+- Tout ce qui se range sans élan (lignes qui remontent, toast, pastilles) suit un ressort amorti, sans rebond. Seuls les
+  gestes qui ont de l'élan dépassent un peu : la tâche posée ou poussée hors de la table, le chat derrière le toast, le glisser pour supprimer.
 - Liste vide : la mascotte endormie fait la sieste en vidéo (9,5 s en boucle) : elle respire, ses « z » montent, sa
   bouche s'entrouvre. La vidéo ne tourne que lorsqu'on la voit (panneau ouvert, app au premier plan). La mascotte
   contente se balance d'un côté à l'autre (±3°, 3 s).
@@ -225,7 +242,7 @@ L'animation de complétion est la signature de l'app. Tout le reste reste sobre.
   - une tâche part (faite, supprimée) : coup de tête vers la droite (14°) et petite patte levée, comme pour la pousser
     hors de la table, puis léger balancement ; après la dernière, elle s'endort.
 - Tête de la barre de menu au repos, toutes les 6 à 14 s : éveillée, elle cligne des yeux (150 ms) ; endormie, son « z »
-  monte de 2 pt en s'effaçant puis revient (1,4 s).
+  monte de 2 pt en s'effaçant puis revient (1,4 s, à 10 images/s seulement pour ménager la batterie).
 - Panneau vide : la mascotte contente saute de joie en arrivant (montée de 12 pt, retombée avec rebond), avec
   l'image `MascotCheer` le temps du saut (fondu de 120 ms). Un clic la fait sauter de nouveau ; endormie, elle se
   tortille dans son sommeil, puis se rendort.
@@ -257,7 +274,13 @@ Tutoiement, phrases courtes, une pointe d'humour félin, jamais de jeu de mots f
 | Suppression d'un dossier | Dossier supprimé · **Annuler** |
 | Appui long sur une tâche (iPhone) | Prioritaire · Échéance… · Répéter · Ranger dans · Supprimer |
 | Bouton calendrier (info-bulle, VoiceOver) | Choisir une date · Changer la date · Échéance : ven. 25 déc. |
-| Calendrier | Pour quand ? · Sans échéance · OK |
+| Clic droit sur une tâche (Mac) | Modifier · Prioritaire · Échéance… · Répéter · Ranger dans · Supprimer |
+| Clic droit sur une tâche faite (Mac) | Remettre sur la table · Supprimer |
+| Tâche en retard | Hier · Il y a 5 j · 1 janv. 2026 |
+| Barre basse (Mac) | Dossier Obsidian introuvable · Export Obsidian impossible · Sauvegarde impossible · Activer les rappels · Doneko 1.5.0 est disponible |
+| Réglages, problèmes (Mac) | macOS bloque les notifications de Doneko · Ouvrir les réglages du Mac · Dossier introuvable : choisis-le de nouveau · Doneko n'arrive pas à écrire dans ce dossier · La copie du jour n'a pas pu être écrite |
+| Réglages › Sauvegarde quotidienne (Mac) | Restaurer · Les 7 derniers jours, sur ce Mac · 2 tâches remises sur la table · Aucune tâche n'avait disparu · Cette copie est illisible |
+| Calendrier | Pour quand ? · Aujourd'hui · Demain · Lundi · Dans 7 j · Sans échéance · Annuler (OK sur l'iPhone) |
 | Clic droit sur une tâche (en plus) | Échéance… · Répéter › Jamais · Tous les jours · Toutes les semaines · Tous les mois |
 | Balayer une tâche vers la gauche (iPhone) | Supprimer |
 | Nouveau dossier (iPhone, alerte) | Nouveau dossier · Nom du dossier · Annuler · Créer |

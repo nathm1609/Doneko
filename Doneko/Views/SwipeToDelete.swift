@@ -16,8 +16,8 @@ private struct SwipeToDelete: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = 0
-    /// Cadre de la ligne dans la fenêtre (origine en haut à gauche), pour ne réagir que sous le pointeur.
-    @State private var frameInWindow: CGRect = .zero
+    /// Vue posée derrière la ligne, pour ne réagir que sous le pointeur.
+    @State private var anchor = Anchor()
     /// nil tant que la direction du geste en cours n'est pas connue.
     @State private var isHorizontal: Bool?
     @State private var monitor: Any?
@@ -28,7 +28,7 @@ private struct SwipeToDelete: ViewModifier {
             .opacity(1 - Theme.Motion.swipeFade * min(-offset / Theme.Layout.swipeDeleteThreshold, 1))
             // Cadre fixe : la ligne qui glisse ne le déplace pas.
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frameInWindow = $0 }
+            .background(AnchorView(anchor: anchor))
             .onAppear {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
                     handle(event) ? nil : event
@@ -43,9 +43,11 @@ private struct SwipeToDelete: ViewModifier {
 
     /// true si l'événement appartient au glissement : il ne doit alors pas faire défiler la liste.
     private func handle(_ event: NSEvent) -> Bool {
+        // Dans la fenêtre de la ligne (pas celle des réglages), et sur sa partie visible : une ligne sortie de la liste
+        // par le défilement continue sous la barre de dossiers.
         guard isEnabled, event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty,
-              let height = event.window?.contentView?.bounds.height,
-              frameInWindow.contains(CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y))
+              let view = anchor.view, let window = view.window, event.window === window,
+              view.visibleRect.contains(view.convert(event.locationInWindow, from: nil))
         else { return false }
 
         if event.phase.contains(.began) { isHorizontal = nil }
@@ -84,4 +86,20 @@ private struct SwipeToDelete: ViewModifier {
             onDelete()
         }
     }
+}
+
+private final class Anchor {
+    weak var view: NSView?
+}
+
+private struct AnchorView: NSViewRepresentable {
+    let anchor: Anchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
 }
