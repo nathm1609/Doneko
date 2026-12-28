@@ -64,7 +64,9 @@ final class MenuBarControllerTests: XCTestCase {
     }
 
     @MainActor func testSettingsWindowShowsItsWholeContent() {
-        let window = MenuBarController.makeSettingsWindow()
+        let window = MenuBarController.makeSettingsWindow(
+            status: AppStatus(), updater: Updater(), backup: DailyBackup(store: TodoStore())
+        )
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
 
         XCTAssertGreaterThan(window.contentLayoutRect.height, 300) // pas seulement la barre de titre

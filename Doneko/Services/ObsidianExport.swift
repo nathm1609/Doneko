@@ -12,13 +12,17 @@ final class ObsidianExport: @unchecked Sendable {
     private let store: TodoStore
     private let defaults: UserDefaults
     private let calendar: Calendar
+    /// Appelé après chaque écriture : `false` si elle a échoué.
+    private let onResult: (Bool) -> Void
     /// Tâches faites au dernier passage : la différence donne celles qui viennent de tomber ou de revenir.
     private var previousDone: [TodoItem] = []
 
-    init(store: TodoStore, defaults: UserDefaults = .standard, calendar: Calendar = .current) {
+    init(store: TodoStore, defaults: UserDefaults = .standard, calendar: Calendar = .current,
+         onResult: @escaping (Bool) -> Void = { _ in }) {
         self.store = store
         self.defaults = defaults
         self.calendar = calendar
+        self.onResult = onResult
         // Une ligne déjà présente dans la note, ou déjà écrite puis retouchée à la main, n'est pas ajoutée une deuxième fois.
         sync()
         observe()
@@ -49,6 +53,7 @@ final class ObsidianExport: @unchecked Sendable {
         let before = defaults.stringArray(forKey: SettingsKey.obsidianExported) ?? []
         // Seulement les tâches encore faites : la mémoire se vide avec la purge, et une tâche refaite est réécrite.
         var exported = Set(before).intersection(done.map(key))
+        var results: [Bool] = []
         for day in Set((completed + uncompleted).compactMap(noteName)) {
             // Dans l'ordre où elles sont tombées.
             let ofDay = done.reversed().filter { noteName($0) == day }
@@ -59,8 +64,10 @@ final class ObsidianExport: @unchecked Sendable {
                 removing: uncompleted.filter { noteName($0) == day }.map(\.title)
             )
             // Écriture impossible : elle sera retentée à la prochaine tâche faite.
+            results.append(isWritten)
             if isWritten { exported.formUnion(ofDay.map(key)) }
         }
+        if !results.isEmpty { onResult(!results.contains(false)) }
         if exported != Set(before) { defaults.set(exported.sorted(), forKey: SettingsKey.obsidianExported) }
     }
 

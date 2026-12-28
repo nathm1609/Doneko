@@ -80,7 +80,7 @@ Doneko/
 │   │   ├── LoopingVideo.swift   # vidéo en boucle avec transparence, lue seulement quand on la voit
 │   │   ├── PawPush.swift        # patte du coup de patte, image par image
 │   │   ├── PawPad.swift         # rond « coussinet » (16 pt sur Mac, 22 pt sur iPhone)
-│   │   ├── DueDatePicker.swift  # calendrier « Pour quand ? », format « Ven. 25 déc. »
+│   │   ├── DueDatePicker.swift  # calendrier « Pour quand ? » de l'iPhone, format « Ven. 25 déc. »
 │   │   └── UndoToast.swift      # « … · Annuler »
 │   ├── Design/
 │   │   └── Theme.swift          # couleurs, tailles, durées d'animation issues de DESIGN.md
@@ -110,6 +110,8 @@ Doneko/
 │   │   ├── InputField.swift
 │   │   ├── FolderBar.swift      # « Tout », dossiers, « + » ; clic droit : renommer, déplacer, supprimer
 │   │   ├── TodoRow.swift        # rond « coussinet », animation coup de patte
+│   │   ├── MonthPicker.swift    # calendrier « Pour quand ? » du Mac : raccourcis, mois ; MonthGrid (jours, testé)
+│   │   ├── StatusLine.swift     # barre basse : problème, nouvelle version ou « Activer les rappels »
 │   │   ├── DoneSection.swift    # « Tombé aujourd'hui », titres de section
 │   │   ├── SettingsView.swift
 │   │   └── SwipeToDelete.swift  # glisser à deux doigts vers la gauche
@@ -119,8 +121,10 @@ Doneko/
 │   │   ├── LaunchAtLogin.swift
 │   │   ├── DailyPurge.swift
 │   │   ├── ICloudSync.swift     # liste dans iCloud Drive, fusionnée quand un autre appareil la change
+│   │   ├── AppStatus.swift      # problèmes à signaler : export, notifications refusées, sauvegarde
+│   │   ├── DailyBackup.swift    # copie de la liste par jour (Sauvegardes/, 7 gardées), « Restaurer »
 │   │   ├── ObsidianExport.swift # note du jour AAAA-MM-JJ.md, section « Fait avec Doneko » ; créé avant la purge
-│   │   └── Updater.swift        # réglage « Mise à jour » : dernière release GitHub, DMG vérifié (SHA-256), installé, relancé
+│   │   └── Updater.swift        # réglage « Mise à jour » : dernière release GitHub, cherchée une fois par jour, DMG vérifié (SHA-256), installé au clic, relancé
 │   └── Resources/
 │       └── Assets.xcassets      # icônes MenuIcon* de la barre de menu, AppIcon Mac
 └── DonekoTests/
@@ -131,6 +135,8 @@ Doneko/
     ├── RecurrenceTests.swift    # « tous les jours », tâche suivante, jours manqués, annulation
     ├── ICloudSyncTests.swift
     ├── MergeTests.swift         # Mac et iPhone sur le même fichier : hors ligne, suppressions, même seconde
+    ├── DailyBackupTests.swift
+    ├── MonthGridTests.swift
     ├── ObsidianExportTests.swift
     ├── RemindersTests.swift
     ├── UpdaterTests.swift       # réponse GitHub, refus sans empreinte ou hors github.com, comparaison des versions

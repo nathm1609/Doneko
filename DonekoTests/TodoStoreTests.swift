@@ -50,6 +50,40 @@ final class TodoStoreTests: XCTestCase {
         XCTAssertFalse(store.canUndo)
     }
 
+    func testRelativeAndShortDatesAreUnderstood() {
+        // Vendredi 15 janvier 2027.
+        let cases: [(String, Date?)] = [
+            ("lundi prochain", day(1, 18)), ("pour vendredi prochain", day(1, 22)),
+            ("semaine prochaine", day(1, 18)), ("la semaine prochaine", day(1, 18)),
+            ("dans 3 jours", day(1, 18)), ("dans un jour", day(1, 16)), ("dans une semaine", day(1, 22)),
+            ("dans 2 semaines", day(1, 29)), ("dans 2 mois", day(3, 15)),
+            ("20/01", day(1, 20)), ("le 20/01", day(1, 20)), ("pour le 5/02", day(2, 5)), ("20/01/2027", day(1, 20)),
+            ("20/02/27", day(2, 20)), ("aujourd'hui", day(1, 15)), ("Après-demain", day(1, 17)),
+        ]
+        for (i, (text, date)) in cases.enumerated() {
+            store.add("Tâche \(i) \(text)")
+            XCTAssertEqual(due("Tâche \(i)"), date, text)
+        }
+        // La même date l'an prochain, si elle est passée.
+        store.add("Vœux 10/01")
+        XCTAssertEqual(due("Vœux"), calendar.date(from: DateComponents(year: 2028, month: 1, day: 10)))
+        for title in ["Boire 3/4", "Ouvert 24/24", "Réunion la semaine dernière", "Partir dans 3 heures"] {
+            store.add(title)
+            XCTAssertTrue(store.todos.contains { $0.title == title && $0.dueDate == nil }, title)
+        }
+    }
+
+    func testDaysLateCountsFromTheDueDate() {
+        store.add("Hier le 14 janvier 2027")
+        store.add("Vieux le 1 janvier 2026")
+        store.add("Aujourd'hui même aujourd'hui")
+        store.add("Sans date")
+        XCTAssertEqual(store.todos.map(store.daysLate), [1, 379, 0, 0])
+
+        store.complete(store.todos[0].id)
+        XCTAssertEqual(store.daysLate(store.done[0]), 0)
+    }
+
     func testEditKeepsADateThatIsPartOfTheTitle() {
         store.add("Préparer la réunion de lundi demain")
         let id = store.todos[0].id

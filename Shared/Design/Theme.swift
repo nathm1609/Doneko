@@ -11,6 +11,8 @@ enum Theme {
         static let moustache = Color("Moustache")
         static let matcha = Color("Matcha")
         static let sakura = Color("Sakura")
+        /// Retard et problème : Sakura assez foncée pour du texte.
+        static let griotte = Color("Griotte")
         static let checkmark = Color.white
     }
 
@@ -50,6 +52,18 @@ enum Theme {
         /// iPhone : les tâches s'effacent sur cette hauteur en passant sous la barre du bas.
         static let scrollEdgeFade: CGFloat = 16
         static let rowSpacing: CGFloat = 2
+        /// Un long titre passe sur deux lignes ; au-delà, il est coupé et l'info-bulle le montre en entier.
+        static let rowTitleLines = 2
+        static let rowVerticalPadding: CGFloat = 6
+        /// Tête du chat derrière le toast : sa taille, et ce qui dépasse quand il regarde la tâche tomber.
+        static let toastCatSize: CGFloat = 32
+        static let toastCatPeek: CGFloat = 22
+        static let toastCatInset: CGFloat = 20
+        /// Empreintes qui traversent la table une fois tout fait.
+        static let trailPrints = 9
+        static let trailPrintSize: CGFloat = 11
+        static let trailStride: CGFloat = 5
+        static let trailOpacity = 0.45
         static let rowCornerRadius: CGFloat = 8
         static let pawPadDiameter: CGFloat = 16
         static let pawPadStroke: CGFloat = 1.5
@@ -74,6 +88,13 @@ enum Theme {
         static let pawRestTip: CGFloat = 0.639
         /// Point Sakura devant une tâche prioritaire (« ! » en fin de saisie).
         static let priorityDotSize: CGFloat = 6
+        /// Calendrier du panneau Mac : case d'un jour, air entre les blocs, point d'aujourd'hui, jours passés et boutons inactifs estompés.
+        static let calendarDaySize: CGFloat = 28
+        static let calendarSpacing: CGFloat = 8
+        static let calendarChipPadding: CGFloat = 12
+        static let calendarDotSize: CGFloat = 3
+        static let calendarDotInset: CGFloat = 3
+        static let calendarDisabledOpacity = 0.35
         /// iPhone : feuille « Pour quand ? », juste assez haute pour le calendrier.
         static let datePickerSheetHeight: CGFloat = 470
         /// Chevron de « Tombé aujourd'hui » une fois la section dépliée.
@@ -88,6 +109,7 @@ enum Theme {
         static let task = Font.system(size: 13, design: .rounded)
         static let sectionTitle = Font.system(size: 11, weight: .semibold, design: .rounded)
         static let sectionTitleTracking: CGFloat = 0.5
+        static let calendarMonth = Font.system(size: 13, weight: .semibold, design: .rounded)
         static let caption = Font.system(size: 12, design: .rounded)
         /// iPhone : tailles qui suivent Dynamic Type.
         static let touchBody = Font.system(.body, design: .rounded)
@@ -133,7 +155,23 @@ enum Theme {
         static let pressedOpacity = 0.6
         static let closeGap = 0.25
         static let rowAppear = 0.20
-        static let rowAppearOffset: CGFloat = 8
+        /// Une tâche qui arrive est posée sur la table : elle descend, un peu de travers, et se stabilise.
+        static let rowDrop = 0.38
+        static let rowDropBounce = 0.35
+        static let rowDropOffset: CGFloat = 16
+        static let rowDropTilt = Angle.degrees(-2)
+        /// Coche et empreinte qui apparaissent dans le rond.
+        static let padPop = 0.22
+        static let padPopBounce = 0.45
+        static let padPopScale: CGFloat = 0.3
+        /// Chat derrière le toast : il attend que la tâche soit tombée, regarde, puis se cache.
+        static let toastCatDelay = 0.25
+        static let toastCatRise = 0.45
+        static let toastCatStay = 1.8
+        static let toastCatHide = 0.2
+        /// Empreintes de la table rase : un pas toutes les 90 ms, les plus anciennes s'effacent.
+        static let trailStep = 0.09
+        static let trailLength = 5
         /// Estompage de la ligne au seuil du glissement de suppression.
         static let swipeFade = 0.5
         static let reducedMotionFade = 0.15

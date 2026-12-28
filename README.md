@@ -170,10 +170,14 @@ vers le bas. iCloud Drive met de quelques secondes à une minute à faire passer
 | `Réserver le resto pour le 14` | Pour le 14 (ce mois-ci, ou le suivant s'il est passé) |
 | `Examen pour le 25 décembre` | Pour le 25 décembre (cette année, ou la suivante s'il est passé) |
 | `Impôts le 15 mai 2028` | Pour le 15 mai 2028 |
+| `Dentiste dans 3 jours` | Dans 3 jours (aussi `dans 2 semaines`, `dans un mois`) |
+| `Rapport semaine prochaine` | Pour lundi prochain |
+| `Impôts 20/05` | Pour le 20 mai |
 | `Gâteau après-demain !` | Prioritaire, pour après-demain |
 | `Lait #courses demain !` | Dans le dossier « courses », prioritaire, pour demain |
 
-Mots reconnus en fin de saisie : `aujourd'hui`, `demain`, `après-demain`, `lundi` … `dimanche`, `le 20`, `le 1er`,
+Mots reconnus en fin de saisie : `aujourd'hui`, `demain`, `après-demain`, `lundi` … `dimanche` (`prochain` facultatif),
+`semaine prochaine`, `dans 3 jours`, `20/01`, `20/01/2027`, `le 20`, `le 1er`,
 `le 25 décembre`, `14 juillet 2028` (accents facultatifs), précédés ou non de `pour`. Le `!` et la date se combinent dans n'importe quel ordre. Le `#dossier` peut être placé
 n'importe où ; en modifiant une tâche, il la range ailleurs.
 
@@ -181,16 +185,19 @@ n'importe où ; en modifiant une tâche, il la range ailleurs.
 
 | Touche | Action |
 |---|---|
-| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>D</kbd> | Ouvrir le panneau (raccourci modifiable) |
-| <kbd>Entrée</kbd> | Ajouter la tâche |
+| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>D</kbd> | Ouvrir ou refermer le panneau (raccourci modifiable) |
+| <kbd>Entrée</kbd> | Ajouter la tâche ; champ vide, modifier la tâche choisie |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Choisir une tâche (champ vide) |
 | <kbd>Espace</kbd> | Faire tomber la tâche choisie |
 | <kbd>⌫</kbd> | Supprimer la tâche choisie |
 | <kbd>⌘</kbd><kbd>Z</kbd> | Annuler la dernière action, ajout compris |
 | <kbd>⌘</kbd><kbd>1</kbd> | Dossier « Tout » |
 | <kbd>⌘</kbd><kbd>2</kbd> … <kbd>⌘</kbd><kbd>9</kbd> | Les dossiers, dans l'ordre de la barre |
+| <kbd>⌘</kbd><kbd>,</kbd> | Réglages |
 | <kbd>Échap</kbd> | Fermer le panneau |
 | <kbd>⌘</kbd><kbd>Q</kbd> | Quitter |
+
+Clic droit sur une tâche : **Modifier**, **Prioritaire**, **Échéance…**, **Répéter**, **Ranger dans**, **Supprimer**.
 
 Clic droit sur l'icône de la barre de menu : **Réglages…** et **Quitter**.
 
@@ -223,10 +230,17 @@ Clic droit sur l'icône de la barre de menu : **Réglages…** et **Quitter**.
 - **Synchronisation iCloud Drive** : la liste passe dans `iCloud Drive/Doneko/todos.json` et se met à jour quand
   un autre Mac ou l'iPhone la change. Les deux versions sont fusionnées tâche par tâche : la modification la plus
   récente de chaque tâche gagne, et une suppression l'emporte pendant 30 jours.
+- **Sauvegarde quotidienne** : une copie de la liste par jour dans
+  `~/Library/Application Support/Doneko/Sauvegardes`, les 7 dernières gardées. « Restaurer » remet sur la table les
+  tâches disparues depuis, sans toucher aux autres.
 - **Lancer au démarrage.**
-- **Mise à jour** : « Rechercher » regarde s'il y a une version plus récente sur GitHub ; « Installer et relancer »
+- **Mise à jour** : une fois par jour, Doneko demande à GitHub le numéro de la dernière version et l'annonce en bas du
+  panneau (« Rechercher » le fait tout de suite) ; « Installer et relancer »
   la télécharge, vérifie son empreinte SHA-256, la met à la place de l'app et relance Doneko. Tes tâches et tes
-  réglages restent. Rien ne passe par le réseau sans ce clic.
+  réglages restent. Rien n'est téléchargé ni installé sans ce clic.
+
+Un problème (dossier Obsidian introuvable, sauvegarde impossible) s'affiche en bas du panneau et sous le réglage
+concerné. Si macOS refuse les notifications, « Activer les rappels » ouvre les réglages du Mac.
 
 Sans synchronisation, les tâches sont enregistrées dans `~/Library/Application Support/Doneko/todos.json`.
 

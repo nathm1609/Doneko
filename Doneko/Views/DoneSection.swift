@@ -10,17 +10,25 @@ struct DoneSection: View {
     /// Glisser-déposer vers la liste des tâches à faire.
     let onDrag: (TodoItem.ID) -> NSItemProvider
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("doneSectionExpanded") private var isExpanded = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Layout.rowSpacing) {
-            Button { isExpanded.toggle() } label: {
+            Button {
+                withAnimation(reduceMotion ? nil : .spring(duration: Theme.Motion.closeGap, bounce: Theme.Motion.settleBounce)) {
+                    isExpanded.toggle()
+                }
+            } label: {
                 HStack(spacing: Theme.Layout.smallSpacing) {
                     Image(systemName: "chevron.right")
                         .rotationEffect(isExpanded ? Theme.Layout.disclosureRotation : .zero)
                     Text("Tombé aujourd'hui (\(items.count))")
                         .textCase(.uppercase)
                         .tracking(Theme.Typography.sectionTitleTracking)
+                        .monospacedDigit()
+                        // Le nombre roule quand une tâche tombe ou revient.
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(items.count)))
                 }
                 .sectionTitleStyle()
                 .contentShape(Rectangle())
@@ -41,6 +49,7 @@ struct DoneSection: View {
                             .font(Theme.Typography.task)
                             .foregroundStyle(Theme.Palette.moustache)
                             .lineLimit(1)
+                            .help(item.title)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, Theme.Layout.rowHorizontalPadding)
@@ -48,6 +57,12 @@ struct DoneSection: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Fait : \(item.title)")
                     .accessibilityAction(named: "Remettre sur la table") { onUncomplete(item.id) }
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        Button("Remettre sur la table") { onUncomplete(item.id) }
+                        Divider()
+                        Button("Supprimer", role: .destructive) { onDelete(item.id) }
+                    }
                     .onDrag { onDrag(item.id) }
                     .swipeToDelete { onDelete(item.id) }
                 }

@@ -82,6 +82,12 @@ final class TodoStore {
         liveFolders.first { $0.id == item.folderID }
     }
 
+    /// Jours de retard d'une tâche à faire, 0 si son échéance n'est pas passée.
+    func daysLate(_ item: TodoItem) -> Int {
+        guard item.completedAt == nil, let dueDate = item.dueDate, dueDate < currentDay else { return 0 }
+        return max(calendar.dateComponents([.day], from: dueDate, to: currentDay).day ?? 0, 1)
+    }
+
     var canUndo: Bool { !undoStack.isEmpty }
 
     /// Info-bulle et libellé VoiceOver de l'icône : « Doneko — 3 tâches sur la table ».
@@ -359,31 +365,47 @@ final class TodoStore {
         return true
     }
 
-    /// « aujourd'hui », « demain », « après-demain », un jour de la semaine (le prochain, jamais aujourd'hui),
-    /// « le 20 » / « le 1er » (ce mois-ci, sinon le suivant) ou « le 25 décembre » / « 14 juillet 2028 » (cette année,
-    /// sinon la suivante), précédé ou non de « pour ».
+    /// « aujourd'hui », « demain », « après-demain », « lundi » ou « lundi prochain » (le prochain, jamais aujourd'hui),
+    /// « semaine prochaine » (son lundi), « dans 3 jours », « le 20 » / « le 1er » (ce mois-ci, sinon le suivant),
+    /// « le 25 décembre », « 14 juillet 2028 » ou « 25/12 » (cette année, sinon la suivante), précédé ou non de « pour ».
+    /// Le mois de « 25/12 » a deux chiffres : « Boire 3/4 » n'est pas une date.
     private func stripDueDate(_ title: inout String) -> Date? {
-        let suffix = #/(?i)\s+(?:pour\s+)?(aujourd['’]hui|apr[eè]s-demain|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|(?:le\s+)?(\d{1,2})(?:er)?\s+(janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre)(?:\s+(\d{4}))?|le\s+(\d{1,2})(?:er)?)$/#
+        let suffix = #/
+            (?i)\s+(?:pour\s+)?(?:
+                (?<word>aujourd['’]hui|apr[eè]s-demain|demain|(?:la\s+)?semaine\s+prochaine)
+                |(?<weekday>lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?:\s+prochain)?
+                |dans\s+(?<count>\d{1,3}|une?)\s+(?<unit>jour|semaine|mois)s?
+                |(?:le\s+)?(?<day>\d{1,2})(?:er)?\s+(?<month>janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre)(?:\s+(?<year>\d{4}))?
+                |(?:le\s+)?(?<slashDay>\d{1,2})\/(?<slashMonth>\d{2})(?:\/(?<slashYear>\d{4}|\d{2}))?
+                |le\s+(?<monthDay>\d{1,2})(?:er)?
+            )$
+        /#
         guard let match = title.firstMatch(of: suffix) else { return nil }
         let today = calendar.startOfDay(for: clock.now())
-        let word = match.1.lowercased().replacingOccurrences(of: "è", with: "e").replacingOccurrences(of: "’", with: "'")
         let dueDate: Date?
-        switch word {
-        case "aujourd'hui": dueDate = today
-        case "demain": dueDate = calendar.date(byAdding: .day, value: 1, to: today)
-        case "apres-demain": dueDate = calendar.date(byAdding: .day, value: 2, to: today)
-        default:
-            if let weekday = Self.weekdays.firstIndex(of: word) {
-                dueDate = calendar.nextDate(after: today, matching: DateComponents(weekday: weekday + 1), matchingPolicy: .nextTime)
-            } else if let monthName = match.3, let day = match.2.flatMap({ Int($0) }) {
-                dueDate = date(day: day, monthName: String(monthName), year: match.4.flatMap { Int($0) }, from: today)
-            } else if let day = match.5.flatMap({ Int($0) }), (1...31).contains(day),
-                      let yesterday = calendar.date(byAdding: .day, value: -1, to: today) {
-                // Les mois sans ce jour (le 31) sont sautés.
-                dueDate = calendar.nextDate(after: yesterday, matching: DateComponents(day: day), matchingPolicy: .strict)
-            } else {
-                dueDate = nil
+        if let word = match.word {
+            switch word.lowercased().first {
+            case "d": dueDate = calendar.date(byAdding: .day, value: 1, to: today)
+            case "a" where word.lowercased().hasPrefix("apr"): dueDate = calendar.date(byAdding: .day, value: 2, to: today)
+            case "a": dueDate = today
+            default: dueDate = calendar.nextDate(after: today, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime)
             }
+        } else if let weekday = match.weekday.flatMap({ Self.weekdays.firstIndex(of: $0.lowercased()) }) {
+            dueDate = calendar.nextDate(after: today, matching: DateComponents(weekday: weekday + 1), matchingPolicy: .nextTime)
+        } else if let count = match.count, let unit = match.unit?.lowercased() {
+            let component: Calendar.Component = unit == "jour" ? .day : unit == "mois" ? .month : .weekOfYear
+            dueDate = calendar.date(byAdding: component, value: Int(count) ?? 1, to: today)
+        } else if let month = match.month.flatMap({ Self.month(named: String($0)) }), let day = match.day.flatMap({ Int($0) }) {
+            dueDate = date(day: day, month: month, year: match.year.flatMap { Int($0) }, from: today)
+        } else if let day = match.slashDay.flatMap({ Int($0) }), let month = match.slashMonth.flatMap({ Int($0) }) {
+            let year = match.slashYear.flatMap { Int($0) }.map { $0 < 100 ? 2000 + $0 : $0 }
+            dueDate = date(day: day, month: month, year: year, from: today)
+        } else if let day = match.monthDay.flatMap({ Int($0) }), (1...31).contains(day),
+                  let yesterday = calendar.date(byAdding: .day, value: -1, to: today) {
+            // Les mois sans ce jour (le 31) sont sautés.
+            dueDate = calendar.nextDate(after: yesterday, matching: DateComponents(day: day), matchingPolicy: .strict)
+        } else {
+            dueDate = nil
         }
         if dueDate != nil {
             title = String(title[..<match.range.lowerBound])
@@ -391,15 +413,18 @@ final class TodoStore {
         return dueDate
     }
 
-    /// « 25 décembre » : cette année si le jour n'est pas passé, sinon la suivante ; avec l'année, ce jour-là.
-    /// Un jour qui n'existe pas (« 31 février ») ne donne rien.
-    private func date(day: Int, monthName: String, year: Int?, from today: Date) -> Date? {
+    private static func month(named name: String) -> Int? {
         let months = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre",
                       "novembre", "decembre"]
-        let name = monthName.lowercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "fr_FR"))
-        guard let month = months.firstIndex(of: name).map({ $0 + 1 }),
-              // 2000 est bissextile : le 29 février reste possible.
-              DateComponents(calendar: calendar, year: year ?? 2000, month: month, day: day).isValidDate else { return nil }
+        let name = name.lowercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "fr_FR"))
+        return months.firstIndex(of: name).map { $0 + 1 }
+    }
+
+    /// « 25 décembre » : cette année si le jour n'est pas passé, sinon la suivante ; avec l'année, ce jour-là.
+    /// Un jour qui n'existe pas (« 31 février », « 24/24 ») ne donne rien.
+    private func date(day: Int, month: Int, year: Int?, from today: Date) -> Date? {
+        // 2000 est bissextile : le 29 février reste possible.
+        guard DateComponents(calendar: calendar, year: year ?? 2000, month: month, day: day).isValidDate else { return nil }
         if let year { return calendar.date(from: DateComponents(year: year, month: month, day: day)) }
         guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else { return nil }
         return calendar.nextDate(after: yesterday, matching: DateComponents(month: month, day: day), matchingPolicy: .strict)
@@ -477,6 +502,45 @@ final class TodoStore {
             return
         }
         save()
+    }
+
+    /// Contenu à sauvegarder chaque jour, `nil` si la liste est vide (ou pas encore téléchargée d'iCloud).
+    func backupData() -> Data? {
+        items.isEmpty && liveFolders.isEmpty ? nil : try? Persistence.encode(snapshot)
+    }
+
+    /// Remet sur la table les tâches d'une sauvegarde qui ont disparu depuis, avec leur dossier. Rien d'autre ne change :
+    /// ni les tâches encore là, ni celles qui ont été faites entre-temps. Réponse : le nombre de tâches revenues, que ⌘Z
+    /// retire une à une.
+    func restore(_ backup: SavedList) -> Int {
+        let lost = backup.items.filter { item in
+            item.deletedAt == nil && item.completedAt == nil && index(of: item.id) == nil
+                && tombstones.first { $0.id == item.id }?.completedAt == nil
+        }
+        guard !lost.isEmpty else { return 0 }
+        for var item in lost {
+            if let id = item.folderID, !liveFolders.contains(where: { $0.id == id }) {
+                item.folderID = backup.folders.first { $0.id == id && $0.deletedAt == nil }.map(restoreFolder)
+            }
+            let buriedVersion = tombstones.first { $0.id == item.id }
+            tombstones.removeAll { $0.id == item.id }
+            item.updatedAt = stamp(after: max(item.lastChange, buriedVersion?.lastChange ?? .distantPast))
+            items.append(item)
+            undoStack.append(.added(item.id))
+        }
+        save()
+        return lost.count
+    }
+
+    /// Dossier supprimé qui revient, sauf si un autre a pris son nom : ce dossier-là.
+    private func restoreFolder(_ folder: Folder) -> Folder.ID {
+        if let existing = self.folder(named: folder.name) { return existing.id }
+        var folder = folder
+        let buriedVersion = buriedFolders.first { $0.id == folder.id }
+        buriedFolders.removeAll { $0.id == folder.id }
+        folder.updatedAt = stamp(after: max(folder.lastChange, buriedVersion?.lastChange ?? .distantPast))
+        liveFolders.append(folder)
+        return folder.id
     }
 
     /// Synchronisation iCloud activée ou coupée : la liste change de fichier. En rejoignant un fichier existant

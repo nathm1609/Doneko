@@ -10,13 +10,15 @@ struct PanelView: View {
     let close: () -> Void
     /// Bouton ⚙︎ : fenêtre « Réglages ».
     let openSettings: () -> Void
+    let status: AppStatus
+    let updater: Updater
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(SettingsKey.selectedFolder) private var selectedFolderID = ""
     @State private var newTitle = ""
     @State private var toast: Toast?
     @State private var selection: TodoItem.ID?
-    @State private var knockOffRequest: KnockOffRequest?
+    @State private var request: RowRequest?
     /// Date choisie au calendrier pour la prochaine tâche, et calendrier ouvert (pour elle ou pour une tâche).
     @State private var pickedDate: Date?
     @State private var datePicking: DatePicking?
@@ -34,7 +36,7 @@ struct PanelView: View {
                 isPickingDate: datePicking == .newTask,
                 onCalendar: { togglePicking(.newTask) },
                 onSubmit: { title in
-                    let added = withAnimation(motion(.spring(duration: Theme.Motion.rowAppear, bounce: Theme.Motion.settleBounce))) {
+                    let added = withAnimation(motion(.spring(duration: Theme.Motion.rowDrop, bounce: Theme.Motion.rowDropBounce))) {
                         store.add(title, in: folder, due: pickedDate)
                     }
                     guard added else { return false }
@@ -68,12 +70,21 @@ struct PanelView: View {
             }
 
             // Quitter : clic droit sur l'icône de la barre de menu, ou ⌘Q.
-            Button(action: openSettings) {
-                Image(systemName: "gearshape")
+            HStack {
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape")
+                }
+                .buttonStyle(.pressable)
+                .foregroundStyle(Theme.Palette.moustache)
+                .accessibilityLabel("Réglages")
+                Spacer()
+                StatusLine(
+                    problem: status.problem,
+                    newVersion: updater.newVersion,
+                    remindersOff: status.notificationsDenied && store.todos.contains { $0.dueDate != nil },
+                    openSettings: openSettings
+                )
             }
-            .buttonStyle(.pressable)
-            .foregroundStyle(Theme.Palette.moustache)
-            .accessibilityLabel("Réglages")
         }
         .padding(Theme.Layout.panelPadding)
         // Raccourcis invisibles : la fenêtre les reçoit avant le menu Édition (⌘Z) et quel que soit le focus (Échap, ⌘Q).
@@ -90,6 +101,8 @@ struct PanelView: View {
                 .keyboardShortcut(.cancelAction)
                 Button("Quitter") { NSApplication.shared.terminate(nil) }
                     .keyboardShortcut("q")
+                Button("Réglages", action: openSettings)
+                    .keyboardShortcut(",")
                 // ⌘1 : « Tout » ; ⌘2 à ⌘9 : les dossiers, dans l'ordre de la barre.
                 ForEach(1...9, id: \.self) { n in
                     Button("Dossier \(n)") { selectFolder(number: n) }
@@ -114,6 +127,7 @@ struct PanelView: View {
         // Le curseur est dans le champ à chaque ouverture du panneau.
         .onAppear(perform: focusInput)
         .background(OnHostWindowBecomeKey { window in
+            Task { await status.refresh() }
             // Rouvert, le panneau montre la liste, pas un calendrier resté ouvert.
             datePicking = nil
             // Un champ a déjà le curseur (saisie ou modification d'une tâche) : ne rien lui voler.
@@ -183,6 +197,7 @@ struct PanelView: View {
                 item: item,
                 isSelected: item.id == selection,
                 showsDueDate: showsDueDate,
+                daysLate: store.daysLate(item),
                 folderName: folder == nil ? store.folder(of: item)?.name : nil,
                 folders: store.folders,
                 onFile: { file(item.id, in: $0) },
@@ -191,7 +206,13 @@ struct PanelView: View {
                     toast = nil // il annulerait la répétition, pas l'action affichée
                 },
                 onPickDate: { togglePicking(.task(item.id)) },
-                knockOffRequest: knockOffRequest,
+                onPriority: { isPriority in
+                    withAnimation(motion(.spring(duration: Theme.Motion.closeGap, bounce: Theme.Motion.settleBounce))) {
+                        store.setPriority(item.id, isPriority)
+                        toast = nil // il annulerait la priorité, pas l'action affichée
+                    }
+                },
+                request: request,
                 onComplete: { complete(item) },
                 onEditEnd: { title in
                     if let title {
@@ -219,14 +240,14 @@ struct PanelView: View {
                 reduceMotion
                     ? .opacity
                     : .asymmetric(
-                        insertion: .offset(y: -Theme.Motion.rowAppearOffset).combined(with: .opacity),
+                        insertion: .modifier(active: RowDrop(isLanded: false), identity: RowDrop(isLanded: true)).combined(with: .opacity),
                         removal: .identity
                     )
             )
         }
     }
 
-    /// ↑/↓ naviguer, Espace faire tomber, ⌫ supprimer (⌘Z et Échap : raccourcis du panneau).
+    /// ↑/↓ naviguer, Espace faire tomber, Entrée modifier, ⌫ supprimer (⌘Z et Échap : raccourcis du panneau).
     private func handleListKey(_ press: KeyPress) -> KeyPress.Result {
         // Calendrier ouvert : la liste est cachée, aucune touche ne doit y agir.
         guard datePicking == nil else { return .ignored }
@@ -239,7 +260,10 @@ struct PanelView: View {
             guard let selection else { return .ignored }
             // Touche gardée enfoncée : une seule tâche, pas toute la liste (⌫ aussi).
             guard press.phase != .repeat else { break }
-            knockOffRequest = KnockOffRequest(id: selection)
+            request = RowRequest(id: selection, action: .knockOff)
+        case .return:
+            guard let selection else { return .ignored }
+            request = RowRequest(id: selection, action: .edit)
         // La touche ⌫ du Mac envoie U+007F, que ni .delete (U+0008) ni .deleteForward (U+F728) ne couvrent.
         case .delete, .deleteForward, KeyEquivalent("\u{7F}"):
             guard let selection else { return .ignored }
@@ -281,7 +305,8 @@ struct PanelView: View {
         // Les lignes suivantes remontent combler la place.
         withAnimation(motion(.spring(duration: Theme.Motion.closeGap, bounce: Theme.Motion.settleBounce))) {
             store.complete(item.id)
-            toast = Toast(message: "Doneko l'a fait tomber")
+            // Table rase : la mascotte fête déjà ça dans la liste vide.
+            toast = Toast(message: "Doneko l'a fait tomber", showsCat: !store.today(in: folder).isEmpty)
         }
     }
 
@@ -330,7 +355,7 @@ struct PanelView: View {
     private func datePanel(_ picking: DatePicking) -> some View {
         let task: TodoItem? = if case .task(let id) = picking { store.todos.first { $0.id == id } } else { nil }
         let current = task.map(\.dueDate) ?? pickedDate
-        return VStack(alignment: .leading, spacing: Theme.Layout.smallSpacing) {
+        return VStack(alignment: .leading, spacing: Theme.Layout.calendarSpacing) {
             SectionTitle(title: "Pour quand ?")
             if let task {
                 Text(task.title)
@@ -339,16 +364,16 @@ struct PanelView: View {
                     .lineLimit(1)
                     .padding(.horizontal, Theme.Layout.rowHorizontalPadding)
             }
-            DueDatePicker(selection: current, today: store.currentDay) { pick($0, for: picking) }
-                .frame(maxWidth: .infinity)
+            MonthPicker(selection: current, today: store.currentDay) { pick($0, for: picking) }
+                .id(picking)
             HStack {
                 Button("Sans échéance") { pick(nil, for: picking) }
                     .disabled(current == nil)
+                    .opacity(current == nil ? Theme.Layout.calendarDisabledOpacity : 1)
                 Spacer()
-                // Valide le jour sélectionné (aujourd'hui s'il n'y avait pas de date) ; Échap annule.
-                Button("OK") { pick(current ?? store.currentDay, for: picking) }
+                Button("Annuler") { togglePicking(picking) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .font(Theme.Typography.caption)
             .foregroundStyle(Theme.Palette.moustache)
             .padding(.horizontal, Theme.Layout.rowHorizontalPadding)
@@ -416,6 +441,17 @@ struct PanelView: View {
 private extension UTType {
     /// Tâche glissée dans le panneau (déclarée dans Info.plist).
     static let donekoTask = UTType(exportedAs: "com.nathanmarchant.doneko.task")
+}
+
+/// Tâche posée sur la table : elle descend un peu de travers, puis se stabilise.
+private struct RowDrop: ViewModifier {
+    let isLanded: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(isLanded ? .zero : Theme.Motion.rowDropTilt, anchor: .leading)
+            .offset(y: isLanded ? 0 : -Theme.Motion.rowDropOffset)
+    }
 }
 
 /// Glisser-déposer interne : agit dès le survol (la tâche prend la place de la ligne), sans attendre le lâcher.
