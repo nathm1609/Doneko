@@ -135,11 +135,11 @@ final class MenuBarController: NSObject {
         }
     }
 
-    /// Clic dans une autre app : le panneau se ferme, comme un menu. Une fenêtre système de l'app
+    /// Clic dans une autre app ou dans les réglages : le panneau se ferme, comme un menu. Une fenêtre système de l'app
     /// (indicateur de source de saisie) qui prend la main un instant ne compte pas.
     @objc private func panelDidResignKey() {
         DispatchQueue.main.async {
-            if NSApp.keyWindow == nil { self.hide() }
+            if NSApp.keyWindow == nil || NSApp.keyWindow === self.settingsWindow { self.hide() }
         }
     }
 

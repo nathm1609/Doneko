@@ -151,7 +151,8 @@ Les autres icônes utilisent les SF Symbols, en version arrondie quand elle exis
   (« chaque » marche aussi) : « Créatine tous les jours ». Clic droit (appui long sur l'iPhone) : « Répéter ».
 - Sur la ligne, après le titre : SF Symbol `repeat`, Moustache, taille de l'étiquette.
 - Une fois tombée, la tâche part dans « Tombé aujourd'hui » et sa suivante attend dans « Plus tard ». Des jours manqués
-  ne s'accumulent pas : une seule tâche reste sur la table.
+  ne s'accumulent pas : une seule tâche reste sur la table. « Tous les mois le 31 » s'arrête au dernier jour des mois
+  plus courts, puis revient au 31.
 
 ---
 

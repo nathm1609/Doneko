@@ -66,7 +66,7 @@ Doneko/
 ├── PLAN-V3.md                   # V3 : iPhone, synchronisation, dossiers
 ├── Shared/                      # compilé dans les deux apps
 │   ├── Models/
-│   │   ├── TodoItem.swift       # Syncable ; id, title, createdAt, completedAt?, isPriority, dueDate?, order, folderID?, recurrence?, updatedAt?, deletedAt?
+│   │   ├── TodoItem.swift       # Syncable ; id, title, createdAt, completedAt?, isPriority, dueDate?, order, folderID?, recurrence?, recurrenceDay?, updatedAt?, deletedAt?
 │   │   └── Folder.swift         # id, name, order, updatedAt?, deletedAt?
 │   ├── Store/
 │   │   ├── TodoStore.swift      # @Observable : tâches, dossiers, #nom, undo, purge, fusion ; dates en français

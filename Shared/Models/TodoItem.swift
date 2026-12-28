@@ -48,6 +48,8 @@ struct TodoItem: Syncable {
     var folderID: UUID?
     /// Tâche récurrente : une fois faite, sa suivante attend à la prochaine date.
     var recurrence: Recurrence?
+    /// « Tous les mois le 31 » : jour voulu, quand l'échéance a dû s'arrêter à la fin d'un mois plus court.
+    var recurrenceDay: Int?
     /// Dernière modification, pour la fusion entre appareils (absente des fichiers de Doneko 1.1).
     var updatedAt: Date?
     /// Tâche supprimée : gardée 30 jours, pour que la suppression l'emporte aussi sur l'autre appareil.

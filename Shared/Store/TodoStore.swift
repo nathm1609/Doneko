@@ -26,8 +26,8 @@ final class TodoStore {
     private enum Undo {
         /// Tâche ajoutée.
         case added(TodoItem.ID)
-        /// Version précédente d'une tâche touchée par complete / delete / edit / file.
-        case task(TodoItem)
+        /// Tâche avant et après complete / delete / edit / file… : seul ce que l'action a changé est défait.
+        case task(TodoItem, after: TodoItem)
         /// Dossier supprimé, et les tâches qu'il contenait.
         case folder(Folder, tasks: [TodoItem.ID])
     }
@@ -115,19 +115,23 @@ final class TodoStore {
 
     func complete(_ id: TodoItem.ID) {
         guard let i = index(of: id), items[i].completedAt == nil else { return }
-        undoStack.append(.task(items[i]))
-        items[i].updatedAt = stamp(after: items[i].lastChange)
-        items[i].completedAt = clock.now()
+        change(i) { $0.completedAt = clock.now() }
         syncNextOccurrence(of: items[i])
         save()
+    }
+
+    /// Modifie une tâche : datée pour la synchronisation, et ⌘Z peut la défaire.
+    private func change(_ i: Int, _ edit: (inout TodoItem) -> Void) {
+        let before = items[i]
+        edit(&items[i])
+        items[i].updatedAt = stamp(after: before.lastChange)
+        undoStack.append(.task(before, after: items[i]))
     }
 
     /// Décoche une tâche faite : elle revient à sa place dans la liste.
     func uncomplete(_ id: TodoItem.ID) {
         guard let i = index(of: id), items[i].completedAt != nil else { return }
-        undoStack.append(.task(items[i]))
-        items[i].updatedAt = stamp(after: items[i].lastChange)
-        items[i].completedAt = nil
+        change(i) { $0.completedAt = nil }
         syncNextOccurrence(of: items[i])
         save()
     }
@@ -145,27 +149,35 @@ final class TodoStore {
             // Refaite après une annulation : la suivante revient, datée après sa suppression.
             let buriedVersion = tombstones.first { $0.id == id }
             tombstones.removeAll { $0.id == id }
+            let next = nextDueDate(after: item, every: rule)
             items.append(TodoItem(
                 id: id, title: item.title, createdAt: clock.now(), isPriority: item.isPriority,
-                dueDate: nextDueDate(after: item, every: rule), order: item.order, folderID: item.folderID,
-                recurrence: rule, updatedAt: stamp(after: buriedVersion?.lastChange)
+                dueDate: next.date, order: item.order, folderID: item.folderID,
+                recurrence: rule, recurrenceDay: next.day, updatedAt: stamp(after: buriedVersion?.lastChange)
             ))
         }
     }
 
     /// Premier jour de la récurrence après aujourd'hui, compté depuis l'échéance : les jours manqués ne s'accumulent
     /// pas, et « tous les lundis » reste un lundi.
-    /// shortcut: un mensuel du 31 glisse au 28 ou au 30 après un mois court ; retenir le jour d'origine si ça gêne.
-    private func nextDueDate(after item: TodoItem, every rule: Recurrence) -> Date {
+    /// `day` : jour du mois voulu, si ce mois-là est trop court (le 31 devient le 28 février, puis de nouveau le 31 mars).
+    private func nextDueDate(after item: TodoItem, every rule: Recurrence) -> (date: Date, day: Int?) {
         let today = calendar.startOfDay(for: clock.now())
         let start = item.dueDate ?? today
-        return (1...).lazy.compactMap { [calendar] in calendar.date(byAdding: rule.unit, value: $0, to: start) }.first { $0 > today } ?? today
+        let wanted = item.recurrenceDay ?? calendar.component(.day, from: start)
+        let date = (1...).lazy.compactMap { [calendar] count -> Date? in
+            guard let date = calendar.date(byAdding: rule.unit, value: count, to: start) else { return nil }
+            guard rule == .monthly, let days = calendar.range(of: .day, in: .month, for: date) else { return date }
+            let missing = min(wanted, days.count) - calendar.component(.day, from: date)
+            return calendar.date(byAdding: .day, value: missing, to: date)
+        }.first { $0 > today } ?? today
+        return (date, rule == .monthly && calendar.component(.day, from: date) != wanted ? wanted : nil)
     }
 
     func delete(_ id: TodoItem.ID) {
         guard let i = index(of: id) else { return }
         let item = items.remove(at: i)
-        undoStack.append(.task(item))
+        undoStack.append(.task(item, after: item))
         tombstones.append(buried(item))
         save()
     }
@@ -187,19 +199,16 @@ final class TodoStore {
         item.dueDate = parsed.dueDate ?? item.dueDate
         item.folderID = folderID ?? item.folderID
         item.recurrence = parsed.recurrence ?? item.recurrence
+        if parsed.dueDate != nil || parsed.recurrence != nil { item.recurrenceDay = nil }
         guard item != items[i] else { return }
-        undoStack.append(.task(items[i]))
-        item.updatedAt = stamp(after: items[i].lastChange)
-        items[i] = item
+        change(i) { $0 = item }
         save()
     }
 
     /// Appui long › « Prioritaire » (iPhone) : la tâche remonte en haut de sa section, ou y reprend sa place.
     func setPriority(_ id: TodoItem.ID, _ isPriority: Bool) {
         guard let i = index(of: id), items[i].isPriority != isPriority else { return }
-        undoStack.append(.task(items[i]))
-        items[i].updatedAt = stamp(after: items[i].lastChange)
-        items[i].isPriority = isPriority
+        change(i) { $0.isPriority = isPriority }
         save()
     }
 
@@ -207,27 +216,27 @@ final class TodoStore {
     func setDueDate(_ id: TodoItem.ID, _ date: Date?) {
         let dueDate = date.map(calendar.startOfDay)
         guard let i = index(of: id), items[i].dueDate != dueDate else { return }
-        undoStack.append(.task(items[i]))
-        items[i].updatedAt = stamp(after: items[i].lastChange)
-        items[i].dueDate = dueDate
+        change(i) {
+            $0.dueDate = dueDate
+            $0.recurrenceDay = nil
+        }
         save()
     }
 
     /// « Répéter » : `nil` arrête la récurrence.
     func setRecurrence(_ id: TodoItem.ID, _ rule: Recurrence?) {
         guard let i = index(of: id), items[i].recurrence != rule else { return }
-        undoStack.append(.task(items[i]))
-        items[i].updatedAt = stamp(after: items[i].lastChange)
-        items[i].recurrence = rule
+        change(i) {
+            $0.recurrence = rule
+            $0.recurrenceDay = nil
+        }
         save()
     }
 
     /// « Ranger dans » : `nil` sort la tâche de son dossier.
     func file(_ id: TodoItem.ID, in folder: Folder.ID?) {
         guard let i = index(of: id), items[i].folderID != folder else { return }
-        undoStack.append(.task(items[i]))
-        items[i].updatedAt = stamp(after: items[i].lastChange)
-        items[i].folderID = folder
+        change(i) { $0.folderID = folder }
         save()
     }
 
@@ -407,8 +416,12 @@ final class TodoStore {
         list = list.enumerated()
             .sorted { sortKey($0.element, order: $0.offset) < sortKey($1.element, order: $1.offset) }
             .map(\.element)
-        // Mêmes valeurs d'ordre, redistribuées : aucun conflit avec les tâches faites.
-        for (item, order) in zip(list, todos.map(\.order).sorted()) {
+        // Mêmes valeurs d'ordre, redistribuées. Deux tâches ajoutées hors ligne sur deux appareils peuvent avoir la même :
+        // la suivante est décalée, sinon le déplacement ne se verrait pas.
+        var last = Int.min
+        for (item, value) in zip(list, todos.map(\.order).sorted()) {
+            let order = value > last ? value : last + 1
+            last = order
             if let i = index(of: item.id), items[i].order != order {
                 items[i].updatedAt = stamp(after: items[i].lastChange)
                 items[i].order = order
@@ -418,24 +431,36 @@ final class TodoStore {
     }
 
     /// Défait la dernière action : la tâche ajoutée s'en va, la tâche revient dans son état d'avant (réinsérée si elle a été supprimée), ou le
-    /// dossier supprimé revient avec ses tâches. Une tâche garde sa place actuelle : un glisser-déposer fait depuis
-    /// ne s'annule pas avec elle. Ce qui revient est daté de maintenant, pour l'emporter aussi sur l'autre appareil.
+    /// dossier supprimé revient avec ses tâches. Le reste ne bouge pas : ni un glisser-déposer fait depuis, ni ce
+    /// qu'un autre appareil a changé entre-temps. Ce qui revient est daté de maintenant, pour l'emporter aussi sur l'autre appareil.
     func undo() {
         switch undoStack.popLast() {
         case .added(let id):
             guard let i = index(of: id) else { return }
             tombstones.append(buried(items.remove(at: i)))
-        case .task(var previous):
-            let current = items.first { $0.id == previous.id } ?? tombstones.first { $0.id == previous.id }
-            previous.updatedAt = stamp(after: (current ?? previous).lastChange)
-            if let i = index(of: previous.id) {
-                previous.order = items[i].order
-                items[i] = previous
-            } else {
-                tombstones.removeAll { $0.id == previous.id }
-                items.append(previous)
+        case .task(let before, let after):
+            var item = items.first { $0.id == before.id } ?? tombstones.first { $0.id == before.id } ?? before
+            func revert<Value: Equatable>(_ field: WritableKeyPath<TodoItem, Value>) {
+                if before[keyPath: field] != after[keyPath: field], item[keyPath: field] == after[keyPath: field] {
+                    item[keyPath: field] = before[keyPath: field]
+                }
             }
-            syncNextOccurrence(of: previous)
+            revert(\.title)
+            revert(\.completedAt)
+            revert(\.isPriority)
+            revert(\.dueDate)
+            revert(\.folderID)
+            revert(\.recurrence)
+            revert(\.recurrenceDay)
+            item.deletedAt = nil
+            item.updatedAt = stamp(after: item.lastChange)
+            if let i = index(of: item.id) {
+                items[i] = item
+            } else {
+                tombstones.removeAll { $0.id == item.id }
+                items.append(item)
+            }
+            syncNextOccurrence(of: item)
         case .folder(var folder, let tasks):
             let current = buriedFolders.first { $0.id == folder.id } ?? folder
             folder.updatedAt = stamp(after: current.lastChange)
@@ -522,7 +547,7 @@ final class TodoStore {
         undoStack.removeAll {
             switch $0 {
             case .added(let id): ids.contains(id)
-            case .task(let item): ids.contains(item.id)
+            case .task(let item, _): ids.contains(item.id)
             case .folder: false
             }
         }

@@ -19,7 +19,7 @@ final class ObsidianExport: @unchecked Sendable {
         self.store = store
         self.defaults = defaults
         self.calendar = calendar
-        // Une ligne déjà présente dans la note n'est pas ajoutée une deuxième fois.
+        // Une ligne déjà présente dans la note, ou déjà écrite puis retouchée à la main, n'est pas ajoutée une deuxième fois.
         sync()
         observe()
     }
@@ -45,14 +45,23 @@ final class ObsidianExport: @unchecked Sendable {
         previousDone = done
         guard let folder = defaults.string(forKey: SettingsKey.obsidianFolder), !folder.isEmpty else { return }
 
+        let key = { (item: TodoItem) in "\(folder)|\(self.noteName(item) ?? "")|\(item.id)" }
+        let before = defaults.stringArray(forKey: SettingsKey.obsidianExported) ?? []
+        // Seulement les tâches encore faites : la mémoire se vide avec la purge, et une tâche refaite est réécrite.
+        var exported = Set(before).intersection(done.map(key))
         for day in Set((completed + uncompleted).compactMap(noteName)) {
-            update(
+            // Dans l'ordre où elles sont tombées.
+            let ofDay = done.reversed().filter { noteName($0) == day }
+            let isWritten = update(
                 note: URL(fileURLWithPath: folder).appendingPathComponent("\(day).md"),
-                // Dans l'ordre où elles sont tombées.
-                ensuring: done.reversed().filter { noteName($0) == day }.map(\.title),
+                ensuring: ofDay.filter { !exported.contains(key($0)) }.map(\.title),
+                written: ofDay.filter { exported.contains(key($0)) }.map(\.title),
                 removing: uncompleted.filter { noteName($0) == day }.map(\.title)
             )
+            // Écriture impossible : elle sera retentée à la prochaine tâche faite.
+            if isWritten { exported.formUnion(ofDay.map(key)) }
         }
+        if exported != Set(before) { defaults.set(exported.sorted(), forKey: SettingsKey.obsidianExported) }
     }
 
     /// `2027-01-15` : jour où la tâche est tombée.
@@ -63,28 +72,32 @@ final class ObsidianExport: @unchecked Sendable {
         }
     }
 
-    private func update(note url: URL, ensuring titles: [String], removing removed: [String]) {
+    /// `false` si la note n'a pas pu être lue ou écrite.
+    private func update(note url: URL, ensuring titles: [String], written: [String], removing removed: [String]) -> Bool {
         var text = ""
         if FileManager.default.fileExists(atPath: url.path) {
             // Note illisible : on n'y touche pas plutôt que de risquer d'écraser son contenu.
             guard let existing = try? String(contentsOf: url, encoding: .utf8) else {
                 NSLog("Doneko : note Obsidian illisible, export ignoré (\(url.path))")
-                return
+                return false
             }
             text = existing
         }
-        let merged = Self.merge(text, ensuring: titles, removing: removed)
-        guard merged != text else { return }
+        let merged = Self.merge(text, ensuring: titles, written: written, removing: removed)
+        guard merged != text else { return true }
         do {
             try merged.write(to: url, atomically: true, encoding: .utf8)
+            return true
         } catch {
             NSLog("Doneko : export Obsidian impossible (\(error))")
+            return false
         }
     }
 
     /// `note` dont la section « Fait avec Doneko » contient une ligne par titre de `titles` (sans doublon en trop)
-    /// et une ligne de moins par titre de `removed`. Section créée en fin de note si besoin ; le reste est intact.
-    static func merge(_ note: String, ensuring titles: [String], removing removed: [String]) -> String {
+    /// et une ligne de moins par titre de `removed`. Les titres de `written` ont déjà eu leur ligne : retouchée ou effacée à la
+    /// main, elle n'est pas rajoutée. Section créée en fin de note si besoin ; le reste est intact.
+    static func merge(_ note: String, ensuring titles: [String], written: [String] = [], removing removed: [String]) -> String {
         // Un titre venu d'un fichier synchronisé peut contenir des retours à la ligne : il reste sur sa ligne, sans
         // pouvoir ajouter de titre ni de ligne à la note.
         let line = { (title: String) in "- [x] \(title.components(separatedBy: .newlines).joined(separator: " "))" }
@@ -104,6 +117,9 @@ final class ObsidianExport: @unchecked Sendable {
         }
         var present = Array(lines[(heading + 1)..<end])
         var insertAt = (lines[(heading + 1)..<end].lastIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? heading) + 1
+        for title in written {
+            if let i = present.firstIndex(of: line(title)) { present.remove(at: i) }
+        }
         for title in titles {
             if let i = present.firstIndex(of: line(title)) {
                 present.remove(at: i)

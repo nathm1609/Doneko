@@ -219,7 +219,7 @@ Clic droit sur l'icône de la barre de menu : **Réglages…** et **Quitter**.
 - **Son** : un petit « pop » quand une tâche tombe.
 - **Compteur** des tâches du jour à côté de l'icône.
 - **Export Obsidian** : chaque tâche faite s'ajoute à la note `AAAA-MM-JJ.md` du dossier choisi, sous
-  `## Fait avec Doneko`. Le reste de la note n'est jamais modifié ; décocher une tâche retire sa ligne.
+  `## Fait avec Doneko`. Le reste de la note n'est jamais modifié ; décocher une tâche retire sa ligne, et une ligne retouchée à la main n'est pas ajoutée de nouveau.
 - **Synchronisation iCloud Drive** : la liste passe dans `iCloud Drive/Doneko/todos.json` et se met à jour quand
   un autre Mac ou l'iPhone la change. Les deux versions sont fusionnées tâche par tâche : la modification la plus
   récente de chaque tâche gagne, et une suppression l'emporte pendant 30 jours.

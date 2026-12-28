@@ -12,6 +12,8 @@ enum SettingsKey {
     static let appearance = "appearance"
     /// Chemin du dossier Obsidian où exporter les tâches faites (vide = pas d'export).
     static let obsidianFolder = "obsidianFolder"
+    /// Tâches de « Tombé aujourd'hui » déjà écrites dans Obsidian (dossier, jour et identifiant).
+    static let obsidianExported = "obsidianExported"
     /// Heure (0 à 23) du rappel des tâches datées, le jour venu (9 h par défaut). -1 = jamais.
     static let reminderHour = "reminderHour"
     /// Liste enregistrée dans iCloud Drive plutôt que sur ce Mac (désactivé par défaut).

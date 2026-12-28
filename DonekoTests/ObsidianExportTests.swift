@@ -124,6 +124,31 @@ final class ObsidianExportTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), "## Fait avec Doneko\n- [x] Sur l'iPhone\n")
     }
 
+    func testALineEditedByHandIsNotAddedAgain() throws {
+        complete("Lait")
+        let edited = "## Fait avec Doneko\n- [x] Du lait entier\n"
+        try edited.write(to: note, atomically: true, encoding: .utf8)
+        complete("Pain")
+        XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), edited + "- [x] Pain\n")
+
+        // Au lancement suivant non plus ; une autre tâche du même nom a bien sa ligne.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        export = ObsidianExport(store: store, defaults: defaults, calendar: calendar)
+        complete("Pain")
+        XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), edited + "- [x] Pain\n- [x] Pain\n")
+    }
+
+    func testAFailedExportIsRetried() throws {
+        let away = folder.appendingPathExtension("absent")
+        try FileManager.default.moveItem(at: folder, to: away)
+        complete("Lait")
+        try FileManager.default.moveItem(at: away, to: folder)
+        clock.current += 60
+        complete("Pain")
+        XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), "## Fait avec Doneko\n- [x] Lait\n- [x] Pain\n")
+    }
+
     func testNothingIsWrittenWithoutFolder() {
         defaults.removeObject(forKey: SettingsKey.obsidianFolder)
         complete("A")

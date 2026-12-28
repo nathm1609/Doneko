@@ -114,6 +114,8 @@ struct PanelView: View {
         // Le curseur est dans le champ à chaque ouverture du panneau.
         .onAppear(perform: focusInput)
         .background(OnHostWindowBecomeKey { window in
+            // Rouvert, le panneau montre la liste, pas un calendrier resté ouvert.
+            datePicking = nil
             // Un champ a déjà le curseur (saisie ou modification d'une tâche) : ne rien lui voler.
             guard !(window.firstResponder is NSTextView) else { return }
             focusInput()
